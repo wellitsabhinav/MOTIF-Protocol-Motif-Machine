@@ -1,16 +1,37 @@
 """A partial, failed or stale receipt must never enable physical work."""
 from copy import deepcopy
+from io import BytesIO
 import json
 from pathlib import Path
+import subprocess
+import tarfile
 
 import pytest
 
 from tools.unseen_receipt import validate
 
 
+@pytest.fixture(scope="module")
+def frozen_v3_tree(tmp_path_factory):
+    root = Path(__file__).resolve().parents[2]
+    baseline = "9e4c500d1cc38c5b008babd245580d1b7d7e542d"
+    archive = subprocess.check_output(["git", "archive", "--format=tar", baseline], cwd=root)
+    git_dir = subprocess.check_output(["git", "rev-parse", "--absolute-git-dir"], cwd=root, text=True).strip()
+    directory = tmp_path_factory.mktemp("unseen-v3")
+    with tarfile.open(fileobj=BytesIO(archive)) as tree:
+        tree.extractall(directory, filter="data")
+    return directory, git_dir
+
+
 @pytest.fixture
-def receipt():
-    return json.loads(Path("experiments/temporal_qualification/unseen/logical_result.json").read_text())
+def receipt(frozen_v3_tree, monkeypatch):
+    result = json.loads(Path("experiments/temporal_qualification/unseen/logical_result.json").read_text())
+    # The v3 receipt validator requires the archived runtime even on redesign branches.
+    directory, git_dir = frozen_v3_tree
+    monkeypatch.setenv("GIT_DIR", git_dir)
+    monkeypatch.setenv("GIT_WORK_TREE", str(directory))
+    monkeypatch.chdir(directory)
+    return result
 
 
 def test_complete_unseen_receipt(receipt):

@@ -97,7 +97,7 @@ module tt_um_wellitsabhinav_motif #(parameter REFERENCE=0) (
             8'h12: read_data = status | {6'b0, empty_read, config_rejected};
             8'h13: read_data = {1'b0, active, tx_count, rx_count};
             8'h14: read_data = {5'b0,exchange_status};
-            8'h15: read_data = 3;
+            8'h15: read_data = 4;
             8'h16: read_data = {3'b0,transaction_control};
             default: if(address[7])read_data=transaction_program[address[6:0]*8 +: 8];
         endcase

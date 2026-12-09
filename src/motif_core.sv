@@ -49,10 +49,13 @@ module motif_core #(parameter REFERENCE=0) (
     wire timer_bit;
     wire end_sample = timer_event == 2 || timer_event == 4 || timer_event == 5;
     wire inhibit = !enable_i || abort_i || pad_timing || release_event || (tripped && !acquire) || expire;
+    wire raw_kill = !rst_n || !enable_i || abort_i || (!two_wire_i && !frame_falling_i && pins_i[frame_pin_i] != frame_active_high_i);
+    wire exchange_inhibit = exchange_i && raw_kill;
     wire mismatch, composition_fault, transaction_end;
-    wire clear_external = inhibit || acquire || end_sample;
+    wire clear_external = inhibit || exchange_inhibit || acquire || end_sample;
     wire clear = clear_external || mismatch || composition_fault || transaction_end;
-    wire ex_rx_fire, ex_tx_fire, ex_tx_load, ex_rx_push, turnaround, drive_enable, drive_value, stretch;
+    wire ex_rx_fire, ex_tx_fire, ex_tx_load, ex_rx_push, ex_rx_block, ex_tx_retire;
+    wire turnaround, drive_enable, drive_value, stretch;
     wire [15:0] field_value, field_next, field_override, completed_field;
     wire [3:0] field_count, field_count_override;
     wire [4:0] field_length;
@@ -67,26 +70,22 @@ module motif_core #(parameter REFERENCE=0) (
     wire tx_overflow, tx_underflow, rx_full, rx_empty, rx_overflow, rx_underflow;
     wire [3:0] exchange_phase;
     wire [7:0] exchange_rx_data;
-    reg pending_timer_start;
-    always @(posedge clk) begin
-        if (!rst_n || clear) pending_timer_start<=0;
-        else pending_timer_start<=exchange_i && turnaround;
-    end
-    wire timer_start = enable_i && !inhibit && !mismatch && !composition_fault && !transaction_end && ((exchange_i && pending_timer_start) || (acquire && timer_mode_i));
-    motif_timed_sample timer(clk, rst_n, inhibit || end_sample || mismatch || composition_fault || transaction_end || (exchange_i && !timer_mode_i && timer_event == 3), timer_start,
+    wire release_work = inhibit || exchange_inhibit || end_sample || mismatch || composition_fault || transaction_end;
+    wire timer_start = turnaround || (acquire && timer_mode_i && enable_i && !inhibit && !exchange_inhibit);
+    motif_timed_sample timer(clk, rst_n, release_work || (exchange_i && !timer_mode_i && timer_event == 3), timer_start,
                             levels[rx_pin_i], validate_start_i, validate_stop_i, period_i, timer_event, timer_bit);
     wire rx_fire = exchange_i ? ex_rx_fire : active_o && !clear && (timer_mode_i ? timer_event == 3 : rising[clock_pin_i]);
     wire [7:0] rx_next;
     wire rx_terminal, rx_complete;
     wire tx_fire = exchange_i ? ex_tx_fire : active_o && !clear && transmit_i && falling[clock_pin_i];
-    wire [7:0] tx_value, tx_head;
+    wire [7:0] tx_value, tx_head, tx_next_head, ex_tx_data;
     wire [3:0] tx_remaining;
     wire tx_bit, tx_terminal, tx_empty, tx_full;
     wire tx_load = exchange_i ? ex_tx_load : enable_i && !inhibit && transmit_i && (acquire || tx_terminal);
-    motif_transaction exchange(clk,rst_n,clear_external,exchange_i && acquire && !inhibit && !end_sample,exchange_i && active_o && !inhibit,
+    motif_transaction exchange(clk,rst_n,clear_external,exchange_i && acquire && !release_work,exchange_i && active_o,
         rising[clock_pin_i],falling[clock_pin_i],levels[rx_pin_i],lsb_i,transmit_i,program_i,
-        field_value,field_count,tx_value,tx_head,tx_remaining,rx_full,tx_empty,timer_event==3,timer_bit,
-        ex_rx_fire,ex_tx_fire,ex_tx_load,ex_rx_push,field_override,field_count_override,field_length,field_timer,
+        field_value,field_count,tx_value,tx_head,tx_next_head,tx_remaining,rx_full,rx_fifo_count_o==3,tx_empty,tx_fifo_count_o==1,timer_event==3,timer_bit,
+        ex_rx_fire,ex_tx_fire,ex_tx_load,ex_rx_push,ex_rx_block,ex_tx_retire,ex_tx_data,field_override,field_count_override,field_length,field_timer,
         exchange_rx_data,turnaround,mismatch,composition_fault,transaction_end,field_complete,completed_field,
         primitive_fires,primitive_events,exchange_phase,desired_role,current_role,accepted,captured_response,pending_field,
         drive_enable,drive_value,stretch,halted,waiting_timer,
@@ -107,30 +106,34 @@ module motif_core #(parameter REFERENCE=0) (
     assign rx_next = REFERENCE && !exchange_i ? reference_rx_next : field_next[7:0];
     assign rx_terminal = REFERENCE && !exchange_i ? reference_rx_terminal : field_terminal;
     assign rx_complete = REFERENCE && !exchange_i ? reference_rx_complete : field_registered_complete;
+    wire [7:0] tx_load_data = exchange_i ? ex_tx_data : tx_empty ? fill_i : tx_head;
+    wire tx_clear = release_work || (exchange_i && acquire);
     generate if(REFERENCE)begin: sequential
-        motif_sequential_shift shifts(clk,rst_n,clear,inhibit || end_sample || mismatch || composition_fault || transaction_end,rx_fire,tx_fire,tx_load,
-            receive_bit,lsb_i,tx_empty ? fill_i : tx_head,
+        motif_sequential_shift shifts(clk,rst_n,clear,tx_clear,rx_fire,tx_fire,tx_load,
+            receive_bit,lsb_i,tx_load_data,
             reference_rx_value,tx_value,reference_rx_count,tx_remaining,reference_rx_next,reference_rx_terminal,tx_terminal,tx_bit,reference_rx_complete,collision);
     end else begin: compound
-        motif_shift_tx tx(clk,rst_n,inhibit || end_sample || mismatch || composition_fault || transaction_end,tx_load,tx_fire,lsb_i,
-                          tx_empty ? fill_i : tx_head,tx_value,tx_remaining,tx_bit,tx_terminal);
+        motif_shift_tx tx(clk,rst_n,tx_clear,tx_load,tx_fire,lsb_i,
+                          tx_load_data,tx_value,tx_remaining,tx_bit,tx_terminal);
         assign reference_rx_value=0;assign reference_rx_next=0;assign reference_rx_count=0;
         assign reference_rx_terminal=0;assign reference_rx_complete=0;assign collision=0;
     end endgenerate
-    motif_fifo tx_fifo(clk, rst_n, host_tx_push_i, tx_load && !tx_empty, host_tx_data_i,
-                       tx_head, tx_fifo_count_o, tx_full, tx_empty, tx_overflow, tx_underflow);
+    wire tx_pop = exchange_i ? ex_tx_retire : tx_load && !tx_empty;
+    motif_fifo_controlled tx_fifo(clk, rst_n, host_tx_push_i, tx_pop, host_tx_data_i,
+                       tx_head, tx_fifo_count_o, tx_full, tx_empty, tx_overflow, tx_underflow, 1'b0, tx_next_head);
     reg [7:0] validated_byte;
     wire rx_push = enable_i && !inhibit && (exchange_i ? ex_rx_push :
                    (rx_terminal && !validate_stop_i) || (active_o && timer_event == 4));
-    motif_fifo rx_fifo(clk, rst_n, rx_push, host_rx_pop_i,
+    wire [7:0] unused_rx_next_head;
+    motif_fifo_controlled rx_fifo(clk, rst_n, rx_push, host_rx_pop_i,
                        exchange_i ? exchange_rx_data : validate_stop_i ? validated_byte : rx_next, host_rx_data_o,
-                       rx_fifo_count_o, rx_full, rx_empty, rx_overflow, rx_underflow);
+                       rx_fifo_count_o, rx_full, rx_empty, rx_overflow, rx_underflow, exchange_i && ex_rx_block, unused_rx_next_head);
     reg framing_error, fill_underflow, timeout_status;
     always @(posedge clk) begin
         if (!rst_n) begin
             active_o <= 0; validated_byte <= 0; framing_error <= 0; fill_underflow <= 0; timeout_status <= 0;
         end else begin
-            if (inhibit || end_sample || mismatch || composition_fault || transaction_end) active_o <= 0;
+            if (release_work) active_o <= 0;
             else if (acquire) active_o <= 1;
             if (rx_terminal) validated_byte <= rx_next;
             if (timer_event == 2 || timer_event == 5) framing_error <= 1;
@@ -146,10 +149,9 @@ module motif_core #(parameter REFERENCE=0) (
     wire [7:0] ownership = exchange_i ? (active_o ? ((8'b1 << tx_pin_i) |
         (transmit_i && hold_clock_i ? (8'b1 << clock_pin_i) : 8'b0)) : 8'b0) :
         active_o && transmit_i && safe_output_assignment ? (8'b1 << tx_pin_i) : 8'b0;
-    wire raw_kill = !rst_n || !enable_i || abort_i || (!two_wire_i && !frame_falling_i && pins_i[frame_pin_i] != frame_active_high_i);
     wire [2:0] violations;
     motif_pad_guardian guardian(requested_data, requests, ownership, open_drain_i, 8'b0,
-                                raw_kill, tripped, pad_data_o, pad_oe_o, violations);
+                                raw_kill || (exchange_i && (release_work || acquire)), tripped, pad_data_o, pad_oe_o, violations);
     reg guard_fault;
     reg mismatch_status, pad_timing_status, composition_status;
     always @(posedge clk) begin
@@ -167,5 +169,5 @@ module motif_core #(parameter REFERENCE=0) (
     end
     assign status_o = {collision, timeout_status, framing_error, fill_underflow, rx_overflow,
                        tx_overflow, rx_underflow, guard_fault};
-    wire _unused = &{rx_complete, tx_value, tx_remaining, tx_full, tx_underflow, rx_full, rx_empty, exchange_phase, field_next[15:8], field_length, completed_field, waiting_timer, primitive_fires, primitive_events, desired_role, current_role, accepted, captured_response, halted, pending_field, temporal_count, temporal_started, temporal_done, executed_pcs, executed_count, 1'b0};
+    wire _unused = &{rx_complete, tx_value, tx_remaining, tx_full, tx_underflow, rx_full, rx_empty, exchange_phase, field_next[15:8], field_length, completed_field, waiting_timer, primitive_fires, primitive_events, desired_role, current_role, accepted, captured_response, halted, pending_field, temporal_count, temporal_started, temporal_done, executed_pcs, executed_count, unused_rx_next_head, 1'b0};
 endmodule

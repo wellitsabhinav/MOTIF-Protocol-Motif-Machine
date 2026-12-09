@@ -1,0 +1,748 @@
+{
+  "scope": "Full-top mapping and ideal-wire STA plus original external oracles applied to the integrated working-tree RTL. The semantic gate blocks physical continuation.",
+  "source": {
+    "branch": "development/kill-or-redesign-study",
+    "parent_commit": "77fe9d8f2d6f75c6b00f018f4cb76dae07943c03",
+    "frozen_rtl_commit": "9e4c500d1cc38c5b008babd245580d1b7d7e542d",
+    "changed_rtl": [
+      "src/motif_core.sv",
+      "src/motif_fifo.sv",
+      "src/motif_transaction.sv",
+      "src/tt_um_wellitsabhinav_motif.sv"
+    ],
+    "fec_rtl_sha256_lf": {
+      "src/motif_core.sv": "5b8cf2d739d6f21fcb12c27bfa19cc9428b896a416f2a1b4a3f0102cef770178",
+      "src/motif_event_frontend.sv": "4b6cf79a770568f94773b4eccfb6da14b8b79210596debe536f8087ef9b8298d",
+      "src/motif_fifo.sv": "b01fb9a1d50807aca1ce9d31d11958f05dc631846fe2d6abb209bb01e0e1a7e3",
+      "src/motif_host_spi.sv": "1face15dfe01e506757064ad211c51b799bfcaef7ce1d9a9545c7e8a10a22410",
+      "src/motif_pad_guardian.sv": "a4020ce107aa50110619825e5195bc6b8d485b73b74ff187b958e3180cfa6f24",
+      "src/motif_reference_top.sv": "d67b8d13be33af0fe50312e4bfe139b0cadc82dc2eeb925ebef7fb8f48d2efb6",
+      "src/motif_sequential_shift.sv": "1cd1507132c2da441b2bf0caa6f457b38176f2501f557c26d9dba143982b961f",
+      "src/motif_shift_rx_count.sv": "b5d58073f42f87f8a5dfb7a3c8168c749e7f6b5716583d61667fbaceca69ee26",
+      "src/motif_shift_tx.sv": "c1b89b64a5113bf6bf4c163d051021b0091776e5ef288fc3bd44a565ecc68507",
+      "src/motif_timed_sample.sv": "ca916ea7df09324bf962dffa3efba4e6493e1070ec1463a93b9b40739b816847",
+      "src/motif_transaction.sv": "5d39c3f5e45b1d7ed396147f262f24f63d24bf174bc39ba2a44c63187f170ae3",
+      "src/motif_watchdog.sv": "8bc58bf929730f2b81921b4c2cac39ccb6582551813972f7cfce9c41e01d26e5",
+      "src/tt_um_wellitsabhinav_motif.sv": "50083e898b996b84c4b154ce43249d5e5b48a9ecb95dc8df705b3f853de46def"
+    },
+    "fixture_or_tool_sha256_lf": {
+      "tools/v3_trace.py": "d9b21ce33b8e208725dec47b751cbd2281f8e55bbbc809885c0f79207b0d5945",
+      "tools/temporal_vectors.py": "e9fd5a3aab2ad43a6d0358bffecc5e0affe388f403f91ee287ae675c474a35a2",
+      "tools/temporal_campaign.py": "a0776e0ed15b23e45ef7a91a23f4e7101367c243bca5ea1035f7291a702059cc",
+      "tools/unseen_protocol.py": "aa16e10d4201870610fff09a3cc69909a63953730aa6d242ac501437f5756471",
+      "tools/lin_unseen.py": "b39c0084ef102543d0f292b7c946bc54c3213f7d9bc726b36a5c6eb580e1badc",
+      "tools/lin_oracle.py": "ed29fd20a1f8fad55dc6934b8475a974904f9bc66215224b334014f99a03c1b9",
+      "experiments/temporal_qualification/unseen/selected_workload.json": "f3e6d9b7661d61f07b390f0225deb43eeb03e5819dfd2d2191efc628d1a61663",
+      "experiments/temporal_qualification/unseen/config.json": "16e3a94ec122c065ce6d9a67f1ee0a3beba2e71482e001ea5307b7f00ac22acd",
+      "experiments/exchange_decomposition/third_workload.json": "b2d3cf5b331bc8440806521ae8e083fa292319b49b13a984d81e95cfc4f2b309",
+      "experiments/temporal_qualification/configurations/one_wire_reset_presence.json": "da02c34b1de4882a6645bb56ffdf03becf7e7f706464aa6db781d6da43ab3e2e",
+      "tools/generalization.py": "41f7d1e24c0e46ff4cdfbef40bde34ad2a967336d2068c4adaf00294e9cdf72a",
+      "tests/i2c_driver.py": "c95f2355f45f10cb56a79a7f8431674edb589f417189cd2846e24a5a8ec093cf",
+      "tools/exchange_decomposition.py": "8c681010888f46a72e1581349ce86514776a2234d2691eebf99fc6535ceb75e5",
+      "tools/rtl_check.py": "0f073739c15925f14536a89491d50c7e810652e8c6a9b917f4ca010d86847da7",
+      "research/kill_or_redesign/semantic_sanity.py": "88c37d982ffa448a3d7f8d5a12baecac2065500adc1a7f9a0230048a5a866a77",
+      "tools/synthesis.py": "a96d0e4a437946705d28b6f905cb591f1c45b8bea89b3d8d495c1346e85fb489",
+      "research/kill_or_redesign/tournament.py": "c508bbc4ec413a5af4ea48c3539c6fcd8f72fcd4adaf04fd867e2dff4cefc263"
+    }
+  },
+  "toolchain": {
+    "yosys": "Yosys 0.30+48 (git sha1 b5b0b7e83, x86_64-w64-mingw32-g++ 13.1.0 -march=nocona -msahf -mtune=generic -O2 -Os)",
+    "yosys_and_abc": {
+      "yosys": {
+        "command": "yosys",
+        "sha256": "da2209de850fff3546f3fc7fb4203e62c611fda7d5103785a1a453e16566aaa5"
+      },
+      "abc": {
+        "command": "yosys-abc.exe",
+        "sha256": "1394d146474be249f241cc8d98eafd1d73d56e0d5d40af0d1532ebb7997686db"
+      }
+    },
+    "mapping_lib_sha256": "34163f3e7de9f854afac57332ba06f1739b78e7ac35660a8a5ddd39c570124ad",
+    "slow_lib_sha256": "3ee222c580ba33acb2131ac2bf224ff8ee9700751835b73aaec72b670bb31d3c",
+    "opensta_version": "2.0.17",
+    "opensta_sha256": "7b9994f6e26be12db7285c4fdfb0a8e3dbac0a65de328dd1b448005cc9b0edd8",
+    "iverilog_version": "12.0 (devel), s20150603-1391-gd480c4d7d",
+    "iverilog_sha256": "67ad019127af918172156ea3393ca297d61d889bb8b1efb202fcf6e985ca6e82",
+    "vvp_sha256": "7d18c437867e2ff41c7e4b7bb2d072e5f1e2cf08794b68405a93423e52334fc0"
+  },
+  "mapped_area": {
+    "method": "tools.synthesis.synthesize with the existing typical CMOS5L Liberty. Apply synth -noabc, dfflibmap and ABC. Flatten the mapped hierarchy for STA.",
+    "frozen_v3": {
+      "raw_area_um2": 210241.9746,
+      "raw_cells": 13332,
+      "mapped_flip_flops": 1403,
+      "allocated_configuration_bits": 1096,
+      "fixed_fanout_tree_buffers": 2619,
+      "buffered_area_um2": 248257.2834,
+      "mapping_command_sha256": "379c93f0bb715ee248d5cc62780153fdaa88c719817dd6a3b5ce72b2a2beb8e5",
+      "mapped_netlist_json_sha256": "4750ebcb987065772bc7a4d09d140e1f52676af8a1153edf46d0b554408b607a"
+    },
+    "fec": {
+      "raw_area_um2": 163280.502,
+      "raw_cells": 9444,
+      "mapped_flip_flops": 1541,
+      "allocated_configuration_bits": 1096,
+      "fixed_fanout_tree_buffers": 1632,
+      "buffered_area_um2": 186969.3084,
+      "mapping_command_sha256": "b4c0bc8ca9fdfc03c0c06d6b34b42382a467fc0756e64845fe8133c0e2c54ed3",
+      "mapped_netlist_json_sha256": "2b049583b6e7f5f2b75c5d29b01b8031541e99a6f71b1ea8488bd5902f27312d"
+    },
+    "preferred_limit_um2": 231266.1721,
+    "hard_limit_um2": 241778.2708,
+    "mapped_area_change_pct": -22.336868
+  },
+  "slow_corner_setup": {
+    "corner": "nom_slow_1p08V_125C",
+    "wire_load": "Zero",
+    "clock": "ideal",
+    "buffer_rule": "tournament.buffer_netlist, fanout eight on non-clock cell sinks using sg13cmos5l_buf_4",
+    "sdc": [
+      "create_clock -name clk -period 20 [get_ports clk]",
+      "set_clock_uncertainty 0.25 [get_clocks clk]",
+      "set_clock_transition 0.15 [get_clocks clk]",
+      "set timed_inputs [get_ports {ena rst_n ui_in[*] uio_in[*]}]",
+      "set_input_delay -clock [get_clocks clk] 4 $timed_inputs",
+      "set_output_delay -clock [get_clocks clk] 4 [all_outputs]",
+      "set_driving_cell -lib_cell sg13cmos5l_buf_4 -pin X $timed_inputs",
+      "set_load 0.006 [all_outputs]",
+      "set_timing_derate -late 1.05",
+      "set_timing_derate -early 0.95"
+    ],
+    "reproduced_archived_v3_worst_slacks": true,
+    "frozen_v3": {
+      "raw": {
+        "start_signal": "core.exchange.pc_o[0]",
+        "endpoint_state_signal": "core.rx_fifo.memory[2][0]",
+        "slack_ns": -62.173683,
+        "data_path_delay_ns": 81.747147,
+        "logic_depth_excluding_buffers": 64,
+        "buffer_count": 0,
+        "paths_reported": 20,
+        "report_sha256": "d9af48f5b1a57d48f4f0596d420cae079bbd322962f138a90df299c863d707f0",
+        "tns_ns": -20522.46,
+        "netlist_sha256": "1dd3a12e6b772b1cd67c5594e5577ff48c541227f3a1a41b055124eab7edecda"
+      },
+      "fixed_fanout_eight": {
+        "start_signal": "ena",
+        "endpoint_state_signal": "core.rx_fifo.memory[1][0]",
+        "slack_ns": -5.721711,
+        "data_path_delay_ns": 21.295191,
+        "logic_depth_excluding_buffers": 65,
+        "buffer_count": 15,
+        "paths_reported": 20,
+        "report_sha256": "b2c95b244ef88ddbf7323f6783eb9f4ab4802b0eaba1c4b4b4a9ecd8d6915ab3",
+        "tns_ns": -847.49,
+        "netlist_sha256": "088e551b7837e102dc9930a795f0f18fece62d4bcce80f9c2f4981f7bb65bc0a"
+      },
+      "fixed_fanout_eight_register_launched": {
+        "start_signal": "watchdog[4]",
+        "endpoint_state_signal": "core.rx_fifo.memory[1][0]",
+        "slack_ns": -4.835862,
+        "data_path_delay_ns": 24.409342,
+        "logic_depth_excluding_buffers": 75,
+        "buffer_count": 15,
+        "paths_reported": 20,
+        "report_sha256": "ca8e1fc828d134a1a8872797fda39c6f160c99316b83fca9e8db71bd5a024482"
+      }
+    },
+    "fec": {
+      "raw": {
+        "start_signal": "address[2]",
+        "endpoint_state_signal": "core.program_i[104]",
+        "slack_ns": -9.076828,
+        "data_path_delay_ns": 28.62756,
+        "logic_depth_excluding_buffers": 8,
+        "buffer_count": 0,
+        "paths_reported": 20,
+        "report_sha256": "951854f0dab324646d23874aea814f4bd3ab7db455ec69d1a3f368862e087843",
+        "tns_ns": -9217.38,
+        "netlist_sha256": "2e50d7293e67b1a305e490e3bc015c36e3eb2eac54aef201984ab4c527e4768c"
+      },
+      "fixed_fanout_eight": {
+        "start_signal": "uio_in[7]",
+        "endpoint_state_signal": "uio_out[3]",
+        "slack_ns": 7.374848,
+        "data_path_delay_ns": 4.375152999999999,
+        "logic_depth_excluding_buffers": 20,
+        "buffer_count": 3,
+        "paths_reported": 20,
+        "report_sha256": "e0b8c6635959fd4552ab6a99d88c75e7b6bb9b9c53cd46e6b592f960cc89113b",
+        "tns_ns": 0.0,
+        "netlist_sha256": "a45b36268ea8585dc54829492923bdf231961bb57e54325938904c7b99692d18"
+      },
+      "fixed_fanout_eight_register_launched": {
+        "start_signal": "watchdog[1]",
+        "endpoint_state_signal": "uio_out[3]",
+        "slack_ns": 8.797575,
+        "data_path_delay_ns": 6.952425,
+        "logic_depth_excluding_buffers": 31,
+        "buffer_count": 4,
+        "paths_reported": 20,
+        "report_sha256": "ad21bced01dbe3027a8fbed2874116958833607f778320c02dbc7e91c2bf37d9"
+      }
+    }
+  },
+  "state_and_configuration": {
+    "new_declared_clocked_bits": {
+      "registered_micro_operation": 66,
+      "active_event": 16,
+      "queued_event_and_valid": 17,
+      "visited_step_and_seen": 22,
+      "pending_push_byte_retire_timer_busy_commit_valid": 13,
+      "working_pad_request": 3,
+      "observer_descriptor": 19,
+      "temporal_ready": 1
+    },
+    "removed_declared_clocked_bits": {
+      "core.pending_timer_start": 1,
+      "transaction.temporal_done_o_register": 1
+    },
+    "net_added_declared_clocked_bits": 155,
+    "added_declared_bit_cap": 160,
+    "added_mapped_flip_flops": 138,
+    "configuration_bit_widths_v3_and_fec": {
+      "control": 7,
+      "pins_low": 6,
+      "pins_high": 6,
+      "period": 16,
+      "watchdog": 16,
+      "fill": 8,
+      "open_drain": 8,
+      "transaction_control": 5,
+      "transaction_program": 1024
+    },
+    "added_configuration_bits": 0,
+    "version_register": {
+      "address": "0x15",
+      "v3": 3,
+      "fec": 4
+    }
+  },
+  "semantics": {
+    "method": "Icarus ran tools.v3_trace.bench with its ROW display projected onto active, data, oe, status, rx_fifo_count, rx_head, tx_fifo_count and exchange_status. Stimulus and oracle timelines were preserved. 1-Wire resolves DQ with the candidate pad OE. Closed-loop I2C resolves both lines using RecordedBus and the candidate pad OE. LIN uses the committed configuration without recalibration.",
+    "result": "fail",
+    "temporal_exact_markers": {
+      "cases": 55,
+      "passes": 17,
+      "cycles": 395249,
+      "failed_cases": [
+        "level0_t1_delta0",
+        "level0_t1_delta1",
+        "level0_t2_delta0",
+        "level0_t2_delta1",
+        "level0_t4_delta0",
+        "level0_t4_delta1",
+        "level0_t16_delta0",
+        "level0_t16_delta1",
+        "level0_t65535_delta0",
+        "level0_t65535_delta1",
+        "level0_interrupt1_restart",
+        "level0_interrupt2_restart",
+        "level0_interrupt3_restart",
+        "level0_multiple_interruptions",
+        "level0_long_idle",
+        "level1_t1_delta0",
+        "level1_t1_delta1",
+        "level1_t2_delta0",
+        "level1_t2_delta1",
+        "level1_t4_delta0",
+        "level1_t4_delta1",
+        "level1_t16_delta0",
+        "level1_t16_delta1",
+        "level1_t65535_delta0",
+        "level1_t65535_delta1",
+        "level1_interrupt1_restart",
+        "level1_interrupt2_restart",
+        "level1_interrupt3_restart",
+        "level1_multiple_interruptions",
+        "level1_long_idle",
+        "constant_delay",
+        "lifecycle_reset",
+        "lifecycle_abort",
+        "lifecycle_disable",
+        "lifecycle_watchdog",
+        "lifecycle_release",
+        "chained_qualifications_bridges0",
+        "chained_qualifications_bridges3"
+      ],
+      "full_receipt_sha256_lf": "986425752384bdbd5b8d111c9e049a7eed0fbd007c914c47791e7664ca86fc13",
+      "matching_marker_presence": 54,
+      "examples": [
+        {
+          "name": "level0_t4_delta0",
+          "cycles": 28,
+          "inputs_sha256": "668250cf6bab91b4666fed04e2fb9317ab480a75a0f700f022a7e1135621d902",
+          "observations_sha256_lf": "313bdca65cc9139a74ecd8477a8da6aff7724a92e52d076bccb282009ed352fc",
+          "passed": false,
+          "errors": [
+            "Expected marker intervals [[14, 20]], observed [[17, 20]]"
+          ],
+          "expected": {
+            "marker_intervals": [
+              [
+                14,
+                20
+              ]
+            ],
+            "marker_pin": 3,
+            "basis": "Declared external sample runs, two-cycle frontend and registered completion; no PC/qualification-state oracle"
+          },
+          "observed_marker_intervals": [
+            [
+              17,
+              20
+            ]
+          ]
+        },
+        {
+          "name": "lifecycle_watchdog",
+          "cycles": 75,
+          "inputs_sha256": "d1ebe28effb61ebfb4aab1be0ebaf0c2aea95bcaf2853883721448a4833cbb74",
+          "observations_sha256_lf": "97fc2bd04a63f50797fb18bd3f31b9635c37a7577bac923de32459853eef879f",
+          "passed": false,
+          "errors": [
+            "Expected marker intervals [[61, 67]], observed []"
+          ],
+          "expected": {
+            "marker_intervals": [
+              [
+                61,
+                67
+              ]
+            ],
+            "marker_pin": 3,
+            "basis": "Declared external sample runs, two-cycle frontend and registered completion; no PC/qualification-state oracle"
+          },
+          "observed_marker_intervals": []
+        }
+      ]
+    },
+    "one_wire_wire_oracle": {
+      "cases": 18,
+      "passes": 18,
+      "cycles": 2167672,
+      "failed_cases": [],
+      "full_receipt_sha256_lf": "7539cac1d6ffc56d6317c99ddcf5cde6dc6069e3482452cf4ab75be2e795acc8"
+    },
+    "lin_wire_oracle": {
+      "cases": 34,
+      "passes": 17,
+      "cycles": 3210266,
+      "failed_cases": [
+        "nominal",
+        "long_break",
+        "threshold_equal",
+        "threshold_above",
+        "receiver_tolerance_12bits",
+        "fresh_after_wrong_sync",
+        "pending_sync_recovery",
+        "back_to_back",
+        "legal_low32500_phase0",
+        "legal_low32500_phase1",
+        "legal_low32500_phase2",
+        "legal_low40000_phase0",
+        "legal_low40000_phase1",
+        "legal_low40000_phase2",
+        "legal_low45000_phase0",
+        "legal_low45000_phase1",
+        "legal_low45000_phase2"
+      ],
+      "full_receipt_sha256_lf": "f0772620118a3eabda33c0aae0f5c5760a4f8beca00786b941c90af34dd82a9f",
+      "nominal": {
+        "name": "nominal",
+        "cycles": 85524,
+        "inputs_sha256": "9314de1c1c791fabdb213718848e99b00632ebc9f2c1975576f88524f32c32f0",
+        "observations_sha256_lf": "7c57f0435e8991428ac79722659b0058c76cdbd64984d31f134452ee30fae33c",
+        "passed": false,
+        "oracle": {
+          "expected": [
+            {
+              "value": 85,
+              "break_start": 20000,
+              "break_end": 52500,
+              "byte_start": 55500,
+              "stop_start": 78000,
+              "stop_end": 80500,
+              "earliest": 78000,
+              "latest": 85500,
+              "epoch": 0
+            }
+          ],
+          "observed_acceptances": [],
+          "errors": [
+            {
+              "code": "missing_token",
+              "message": "Expected 1 acceptances, observed 0",
+              "cycle": null
+            },
+            {
+              "code": "missing_read",
+              "message": "Expected token 0 was absent from the posttraffic reads",
+              "cycle": null
+            }
+          ]
+        },
+        "expected_bytes": [
+          85
+        ],
+        "host_reads": [
+          null
+        ]
+      },
+      "nominal_reference_comparison": {
+        "frozen_v3_first_queued_token_cycle": 79256,
+        "frozen_v3_pre_drain_count_and_head": [
+          1,
+          85
+        ],
+        "fec_pre_drain_count_and_head": [
+          0,
+          0
+        ],
+        "frozen_v3_observations_sha256_lf": "ec9d77f98c15815a889bf543b7239546e6a4d00b6660e16055981cb6f5afcd02",
+        "fec_pre_edge_audit_sha256_lf": "1ff4381f36640a112b5565a6a2d8cc86eb45d39fa59133e79d820b3126363302",
+        "pre_edge_columns": [
+          "cycle",
+          "active",
+          "pc",
+          "temporal_count",
+          "temporal_ready",
+          "busy",
+          "capture",
+          "at_commit",
+          "timer_event",
+          "trigger_one_hot",
+          "pressure",
+          "composition_fault",
+          "release_work"
+        ],
+        "rows": [
+          [
+            47501,
+            1,
+            0,
+            27499,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            47502,
+            1,
+            0,
+            27500,
+            1,
+            0,
+            1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            47503,
+            1,
+            0,
+            27500,
+            1,
+            1,
+            0,
+            0,
+            3,
+            1,
+            1,
+            1,
+            1
+          ],
+          [
+            47504,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ]
+        ]
+      }
+    },
+    "i2c_cycle_exact_fixed_resolved_pin_replay": {
+      "cases": 48,
+      "passes": 1,
+      "cycles": 88287,
+      "failed_cases": [
+        "random_setup_13",
+        "random_setup_63",
+        "policy_0ea517a3",
+        "policy_44136fa3",
+        "fifo_full",
+        "starvation_fifo_ready",
+        "partial_0_start",
+        "partial_0_stop",
+        "partial_0_reset",
+        "partial_1_start",
+        "partial_1_stop",
+        "partial_1_reset",
+        "partial_4_start",
+        "partial_4_stop",
+        "partial_4_reset",
+        "partial_7_start",
+        "partial_7_stop",
+        "partial_7_reset",
+        "timeout_recovery",
+        "reset_idle_and_stretch",
+        "first_bit_mismatch",
+        "coincident_start_stop_0",
+        "coincident_start_stop_1",
+        "coincident_start_stop_2",
+        "coincident_start_stop_3",
+        "coincident_start_stop_4",
+        "abort_pending_timer",
+        "standard_mode",
+        "receive_only",
+        "malformed_boundaries_watchdog_1",
+        "malformed_boundaries_watchdog_2",
+        "malformed_boundaries_watchdog_4",
+        "malformed_boundaries_watchdog_64",
+        "stop_request_pending_timer_0",
+        "stop_request_pending_timer_1",
+        "stop_request_pending_timer_2",
+        "stop_request_pending_timer_13",
+        "stop_request_pending_timer_62",
+        "stop_request_pending_timer_63",
+        "stop_request_pending_timer_64",
+        "stop_request_pending_timer_65",
+        "ninth_clock_spacing_3",
+        "ninth_clock_spacing_4",
+        "ninth_clock_spacing_5",
+        "reset_mid_header",
+        "own_pad_timing_fault_and_recovery",
+        "simultaneous_host_rx_decision"
+      ],
+      "full_receipt_sha256_lf": "a0eab21740ccf04840569b60905ee3af6de758c7fa403cce55b6f6e13f6bbbfa"
+    },
+    "i2c_closed_loop_probes": [
+      {
+        "name": "spacing8_setup63",
+        "passed": true,
+        "cycles": 1160,
+        "controller_acks": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "received": [
+          85,
+          170
+        ],
+        "sent": [
+          165,
+          90
+        ],
+        "observed_stretch": [],
+        "released": true,
+        "status_or": 0,
+        "exchange_status_or": 0,
+        "inputs_sha256": "5f643ef08bc83380dc609b469f7db24c75ba55600e60b58fea9c49bf5cd5c127"
+      },
+      {
+        "name": "spacing32_setup63",
+        "passed": true,
+        "cycles": 4158,
+        "controller_acks": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "received": [
+          85,
+          170
+        ],
+        "sent": [
+          165,
+          90
+        ],
+        "observed_stretch": [],
+        "released": true,
+        "status_or": 0,
+        "exchange_status_or": 0,
+        "inputs_sha256": "1959e3a87a32f79910e7ecf4ef20a41281172d987fed3861ce6b70ec14a6e05c"
+      },
+      {
+        "name": "spacing8_setup13",
+        "passed": true,
+        "cycles": 1060,
+        "controller_acks": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "received": [
+          85,
+          170
+        ],
+        "sent": [
+          165,
+          90
+        ],
+        "observed_stretch": [],
+        "released": true,
+        "status_or": 0,
+        "exchange_status_or": 0,
+        "inputs_sha256": "e20af3aed9b7bbd125cba953b097e96cf4d0e89b379b04356474417ad6ca95a3"
+      },
+      {
+        "name": "spacing32_setup63_starved",
+        "passed": true,
+        "cycles": 2552,
+        "controller_acks": [
+          true
+        ],
+        "received": [],
+        "sent": [
+          165,
+          90
+        ],
+        "observed_stretch": [
+          true,
+          true
+        ],
+        "released": true,
+        "status_or": 0,
+        "exchange_status_or": 0,
+        "inputs_sha256": "b7364a319a7be73a6391ef72fb989fe3bb0f721aec2c9d9aa68218c56931ea01"
+      }
+    ],
+    "microwire_continuous_word": {
+      "name": "93lc46",
+      "cycles": 1970,
+      "inputs_sha256": "bd5bbcfa72ec4015a97535383366cb49ab07d1e895122d7b6d0649f3a80905cf",
+      "observations_sha256_lf": "644bb4ac8f585125a40bf7951dd4a7566e70a16747116ff2aee0f3eadfbb96a4",
+      "passed": true,
+      "observed_word": "a55a",
+      "expected_word": "a55a",
+      "wrong_ownership": false,
+      "sample_indices": [
+        945,
+        1009,
+        1073,
+        1137,
+        1201,
+        1265,
+        1329,
+        1393,
+        1457,
+        1521,
+        1585,
+        1649,
+        1713,
+        1777,
+        1841,
+        1905
+      ]
+    },
+    "fixed_actor_model_rtl": [
+      {
+        "name": "spi",
+        "passed": true,
+        "bench_sha256_lf": "540c995a5e18aa8d1aa964a7b6dd990857876428e533f5b1a2d8d62dc58f5084",
+        "cycles": 5401
+      },
+      {
+        "name": "uart",
+        "passed": true,
+        "bench_sha256_lf": "51a60fa2a1afa0650511cfb4682a56b9ba8fa79565ce9cb74844e59b456f19f4",
+        "cycles": 2568
+      },
+      {
+        "name": "timed_stream",
+        "passed": true,
+        "bench_sha256_lf": "25b46c77ba80db7054ed3744bef99bed9b847e60193964003b7e147e74cd7a34",
+        "cycles": 276
+      }
+    ],
+    "atomic_commit_probes": [
+      {
+        "name": "atomic_terminate_cancels_push",
+        "cycles": 24,
+        "inputs_sha256": "ec0abd919fc9e096eb86a5f53bb0805c3634a3f87dd3e41cbfd723680a47eb7e",
+        "observations_sha256_lf": "ef6791771b0aa27d43570b5e73c9c0d4efc65d9b5b072da0c41fdf854482a086",
+        "passed": true,
+        "rx_max_model": 0,
+        "rx_max_rtl": 0,
+        "rx_final_rtl": 0,
+        "final_released": true
+      },
+      {
+        "name": "earlier_packet_survives_termination",
+        "cycles": 24,
+        "inputs_sha256": "ec0abd919fc9e096eb86a5f53bb0805c3634a3f87dd3e41cbfd723680a47eb7e",
+        "observations_sha256_lf": "8237d208161dbd697ce91c6e7a7be7cf3bb21f9c4460799348dd83863b870ea2",
+        "passed": true,
+        "rx_max_model": 1,
+        "rx_max_rtl": 1,
+        "rx_final_rtl": 1,
+        "final_released": true
+      }
+    ],
+    "original_regression_commands": {
+      "pytest": {
+        "command": "python -m pytest -q --basetemp build/fec/review-pytest-tmp -o cache_dir=build/fec/review-pytest-cache",
+        "passes": 421,
+        "failures": 1,
+        "failure": "tests/tooling/test_unseen_receipt.py::test_complete_unseen_receipt rejects the four changed RTL hashes against the frozen v3 manifest"
+      },
+      "rtl_check": {
+        "command": "python -m tools.rtl_check",
+        "passed": false,
+        "failure": "FIFO bench elaboration reports Wrong number of ports. Expecting 13, got 11. Shift and guardian benches pass before this failure."
+      }
+    },
+    "four_action_capture_to_commit_probe": {
+      "input_pin_runs": [
+        [
+          252,
+          8
+        ],
+        [
+          253,
+          16
+        ],
+        [
+          255,
+          16
+        ]
+      ],
+      "program_words_0_to_3": [
+        "0x8000000000003e28",
+        "0x8060000000001e41",
+        "0x8000000000001e62",
+        "0x0040000000001fe6"
+      ],
+      "capture_cycle": 26,
+      "commit_cycle": 31,
+      "commit_delta_cycles": 5,
+      "committed_rx_count": 1,
+      "committed_rx_head": 1,
+      "committed_pad_oe": 8,
+      "observations_sha256_lf": "88146a841a866ebb720018e891acac8939b79e58fe98ffe4cfeefd0ef747cd9a"
+    }
+  }
+}

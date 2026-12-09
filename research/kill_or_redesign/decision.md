@@ -163,5 +163,95 @@ Permit one separately scoped implementation of this exact replacement, with
 violation, and all original temporal/1-Wire/LIN/I²C/Microwire/SPI/UART acceptance
 cases. A naked P2 cut cannot satisfy that gate. If the integrated design breaches
 those caps or still routes pathologically, stop MOTIF as a competition entry;
-do not reopen a flow-knob campaign. No implementation or physical continuation
-is performed in this study.
+do not reopen a flow-knob campaign.
+
+## 10. Initial integrated F/E/C gate review
+
+**Initial result. Semantic acceptance failed.** This review covers
+the first integrated snapshot over `77fe9d8`, with file hashes and measurements
+in the [F/E/C gate receipt](evidence/fec_gate_review.json).
+
+### Mapped area
+
+**Pass.** Full-top typical CMOS5L mapping gives **163,280.5020 µm²** and 9,444
+cells, versus 210,241.9746 µm² and 13,332 cells for the reproduced frozen v3.
+The 22.34% reduction meets both the +10% preferred and +15% hard area limits.
+
+### Slow-corner timing
+
+**Pass with the study's fixed buffering.** The matched OpenSTA setup reproduced
+v3's archived WNS at 20 ns, slow 1.08 V / 125 °C, with ideal clock and zero
+wire RC. F/E/C uses 1,632 fanout-tree buffers, and its buffered TNS is 0 ns.
+[Archived v3 timing](evidence/v3_timing.json)
+
+| Constrained setup measurement | Frozen v3 WNS (ns) | F/E/C WNS (ns) | F/E/C worst path |
+|---|---:|---:|---|
+| Raw mapping | −62.173683 | −9.076828 | `address[2]` → `core.program_i[104]` |
+| Fixed fanout-eight buffering | −5.721711 | +7.374848 | `uio_in[7]` → `uio_out[3]` |
+| Buffered, register-launched | −4.835862 | +8.797575 | `watchdog[1]` → `uio_out[3]` |
+
+### State and configuration
+
+**Pass.** The RTL adds 157 declared clocked bits and removes two v3 registers
+(`temporal_done_o` and `pending_timer_start`), for **+155 bits** against the
+160-bit cap. Mapping grows from 1,403 to 1,541 flip-flops (**+138**).
+Host configuration remains **1,096 bits**, including the 16×64 table.
+Address `0x15` returns interface version 4.
+[Sequencer state](../../src/motif_transaction.sv#L39)
+[Host map](../../src/tt_um_wellitsabhinav_motif.sv#L97)
+
+### Semantic acceptance
+
+| Check | Result on the integrated RTL |
+|---|---|
+| LIN wire oracle | **17/34 passed** with the committed configuration. The nominal case lost its `0x55` token. |
+| Temporal markers | **17/55** matched the original cycle intervals. Marker presence agreed in 54/55. The threshold-four marker moved from `[14,20)` to `[17,20)`, and the watchdog case lost its marker. |
+| 1-Wire | **18/18 passed** the original wire oracle with live target-drive feedback. |
+| I²C | **4/4** closed-loop probes passed, including repeated START, ACK/NACK and starvation stretch. Only 1/48 fixed v3 resolved-pin replays was cycle-identical on public signals. Full closed-loop acceptance remains open. |
+| Microwire, SPI, UART, timed stream | Microwire returned **`0xA55A`** at the controller sample points with correct ownership. All three fixed-actor model/RTL traces passed. |
+| Atomic commit and latency | Same-packet termination cancelled the pending RX push (peak occupancy 0). An earlier committed packet survived termination (final occupancy 1). A four-action chain published its RX push and pad request together five clocks after capture. |
+
+In nominal LIN, PC 0 captures the completed 27,500-observation break at cycle
+47,502. At 47,503, a sample from the running timer raises `pressure` during
+execution of the ALWAYS temporal WAIT. The composition fault releases the
+frame before the sync byte. On identical inputs, v3 queues `0x55` at cycle
+79,256. F/E/C's RX FIFO is empty at the cycle-85,501 host read.
+[LIN oracle](../../tools/lin_oracle.py)
+
+The unchanged Python suite finished with 421 passes and one frozen-v3 source
+identity failure. The unchanged RTL regression stops at the FIFO bench, which
+supplies 11 ports to the 13-port module. The live wire checks and source-matched
+counterexample above determine the implementation's acceptance result.
+[Frozen receipt check](../../tests/tooling/test_unseen_receipt.py)
+[FIFO bench](../../tools/rtl_check.py#L206)
+
+## 11. Repaired F/E/C gate
+
+**Version 4 semantic acceptance passes.** Only arrivals eligible for the
+resident instruction count as pressure. An RX field carries its full-at-capture
+state into an immediate unchained decision, so a host pop during serialization
+cannot turn that byte into an ACK. One queued arrival commits correctly, and
+overflow releases the frame while preserving the earlier FIFO entry.
+[Sequencer](../../src/motif_transaction.sv)
+[Passing source and measurement receipt](evidence/fec_acceptance.json)
+
+| Semantic check | Repaired result |
+|---|---|
+| LIN | **34/34**, using the committed configuration and independent oracle. The nominal `0x55` token arrived at cycle 79,269 within the original acceptance window. The one-cycle high interruption produced no token. |
+| Temporal | **55/55** original stimuli with exact version-4 marker timing. A single WAIT/RESPOND adds three dispatch clocks. Deferred second qualifications add four clocks plus their intervening ALWAYS operations. Release boundaries retain their original timing. |
+| 1-Wire | **18/18** with live DQ feedback and the original wire oracle. |
+| I²C | **48/48** live wired-AND scenarios, including stretch, recovery and the simultaneous full-FIFO host pop. The three historical 3-, 4- and 5-cycle rate probes ran at the documented eight-cycle minimum. |
+| Microwire and fixed actors | Continuous Microwire returned `0xA55A` with correct ownership. The SPI, UART, timed-stream, FIFO, guardian and host RTL checks passed. |
+| Sequencer | **9/9**, covering atomic cancellation, release and reacquisition, action limits, five-clock commit, queue replay and overflow. |
+
+The matched mapping uses **164,183.9220 µm²** and 9,497 cells, 21.91% below
+frozen v3. Declared state grew by **156 bits**, mapped flip-flops grew by 139,
+and configuration stayed at **1,096 bits**. Slow setup at 20 ns has
+**+7.462268 ns WNS** and 0 ns TNS with the study's fixed fanout-eight buffering,
+ideal clock and zero wire RC. The raw mapping has **−40.544109 ns WNS** on
+`rst_n` to `core.exchange.uop[58]`.
+
+Run `python -m research.kill_or_redesign.fec_acceptance` for the version-4
+checks. Pytest recorded **422 passes**, lint passed, and all five pin-level
+cocotb cases passed with the interface-version assertions set to 4.
+[Acceptance runner](fec_acceptance.py)
