@@ -1,10 +1,62 @@
 # MOTIF — Protocol Motif Machine
 
-MOTIF is a reprogrammable serial-I/O engine for Tiny Tapeout. The v4 top uses
-shared sampling, timing, shifting and framing hardware. A host can load a new
-sixteen-entry transaction program over SPI after fabrication. The top targets
-50 MHz in a 6×4 IHP SG13CMOS5L macro. [Host interface](docs/host-interface.md) ·
-[Tiny Tapeout configuration](info.yaml)
+MOTIF is an open-source, reprogrammable serial-I/O emulator for Tiny Tapeout.
+A host configures the pins and timing and can upload a 128-byte transaction
+program over SPI. The engine observes the external pins and responds on its
+own clock. [Run MOTIF](docs/GETTING_STARTED.md) ·
+[Verified Tiny Tapeout package](#verified-tiny-tapeout-submission) ·
+[Host interface](docs/host-interface.md)
+
+## Why Jane Street asked for a protocol emulator
+
+A designer debugging a serial link may need to impersonate a peripheral,
+change the timing of a response, or reproduce an interrupted transfer. A
+fixed peripheral implements a predetermined role and set of frame rules.
+Jane Street's challenge asks for an open-source ASIC whose protocol behavior
+can be programmed after fabrication. The brief starts with UART, SPI and I²C
+and specifies a maximum of 8×4 Tiny Tapeout tiles on IHP CMOS5L.
+[Jane Street competition brief and rules](https://blog.janestreet.com/protocol-emulator-asic-competition/)
+
+### How we interpreted the challenge
+
+Serial protocols share operations such as detecting a frame boundary, waiting
+for a level or edge, shifting bits, and deciding how to respond to a field.
+MOTIF exposes those operations through configuration registers and a table of
+sixteen 64-bit entries. The entries select triggers, actions, and successors.
+The datapath reuses its sampler, timers, shifters, and FIFOs across workloads.
+A transaction stages its pad and FIFO effects until its action chain succeeds.
+The pad guardian checks output ownership, and a configured watchdog can release
+a stalled transaction. [Execution model](docs/execution-model.md) ·
+[Architecture](docs/architecture.md)
+
+### What designers can do with MOTIF
+
+- **Iterate on an interface.** Change an address, pin assignment, timing
+  parameter, or ACK policy through the host port. A configuration within the
+  available operations, timing, and I/O uses the same hardware.
+- **Reproduce failure cases.** Drive a wrong address, partial frame, or full
+  FIFO in simulation. Inspect whether MOTIF releases the bus and whether
+  complete bytes reach the host.
+- **Check the design at each stage.** Start with the Python model, exercise
+  the real host interface in RTL simulation, then inspect the routed macro
+  and its reports. [Emulator-to-GDSII walkthrough](docs/GETTING_STARTED.md)
+
+## Run the I²C example
+
+From a checkout with Python, GNU Make, Icarus Verilog, and VVP available, run
+the test that programs the RTL over the dedicated host SPI port.
+
+```sh
+python -m pip install -r test/requirements.txt
+make -C test COCOTB_TEST_FILTER=runtime_i2c_qualification
+```
+
+![Measured RTL simulation traces showing 0x55 ACKed and then NACKed after an SPI table update](docs/evidence/i2c-reprogramming.png)
+
+Both captures show the I²C controller sending `0x55`. At the shaded ninth
+clock, MOTIF first pulls SDA low to acknowledge the byte. After the host
+loads the data-NACK entry, MOTIF releases SDA and the pulled-up line stays
+high. [Reproduce the test and load both programs](docs/GETTING_STARTED.md#run-the-rtl-emulator)
 
 ## Verified Tiny Tapeout submission
 
@@ -15,6 +67,11 @@ commit `0541ed6`. The release ZIP is the submission artifact from that run.
 [GitHub Actions run](https://github.com/wellitsabhinav/MOTIF-Protocol-Motif-Machine/actions/runs/48573955756)
 
 ZIP SHA-256 `c5d5815bd655727d8b08e9a2b5eeac817856358f86babcf5a0ecf7ff21a11b7d`
+
+![Full 6 by 4 MOTIF macro and routing zoom rendered from the verified GDSII](docs/evidence/routed-motif-gds.png)
+
+The outline is the macro boundary. The dashed box maps to the routing detail,
+which includes the Metal1–Metal4 drawing layers. [Open the layout in KLayout](docs/GETTING_STARTED.md#inspect-the-routed-gdsii)
 
 ### 50 MHz post-route timing
 
@@ -48,13 +105,7 @@ OpenROAD reported zero antenna violations. Detailed-route DRC, Magic DRC,
 and LVS reported zero errors. All five routed gate-level tests passed.
 [GitHub gate-level test results](https://github.com/wellitsabhinav/MOTIF-Protocol-Motif-Machine/actions/runs/48573955756/job/149323108106)
 
-## How MOTIF answers the Jane Street challenge
-
-Jane Street asks for an open-source protocol emulator that can be reprogrammed
-after fabrication. Its starting workloads are UART, SPI and I²C. MOTIF exposes
-shared wire operations as compact programs. The same pins, datapath and FIFOs
-can be reconfigured between transactions. The 6×4 macro fits within the
-published 8×4 tile ceiling. [Competition brief and rules](https://blog.janestreet.com/protocol-emulator-asic-competition/#the-challenge)
+## Demonstrated protocol workloads
 
 | Starter protocol | Demonstrated on the integrated top | Recovery exercised |
 | --- | --- | --- |

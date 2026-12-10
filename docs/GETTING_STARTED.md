@@ -1,4 +1,149 @@
-# Run MOTIF and inspect its evidence
+# Run MOTIF from a protocol program to GDSII
+
+This walkthrough follows an I²C target at address `0x52`. You will run two
+table configurations in the Python model, replay the ACK-policy change
+through the dedicated host SPI port in RTL, and open the corresponding
+verified layout. [Jane Street challenge and MOTIF's approach](../README.md#why-jane-street-asked-for-a-protocol-emulator)
+
+## Run the software emulator
+
+Run the following from the repository root with Python 3.11 or later.
+`target()` builds the pin and timing configuration and the sixteen-entry
+program. The repository's I²C test controller advances the model and checks
+the wired-AND bus. Its 250-cycle half-phase represents 5 µs at 50 MHz, for a
+100 kHz nominal SCL rate with ideal pull-ups.
+
+```sh
+python - <<'PY'
+from pathlib import Path
+
+from motif import Engine
+from motif.protocols.i2c import target
+from motif.transaction import host_bytes
+from tests.i2c_driver import Bus
+
+output = Path("build/designer_guide")
+output.mkdir(parents=True, exist_ok=True)
+for label, accept_data in (("accept", True), ("reject", False)):
+    profile = target(address=0x52, ack_data=accept_data)
+    (output / f"i2c-{label}.bin").write_bytes(host_bytes(profile.program))
+    engine = Engine(profile)
+    bus = Bus(engine, spacing=250)
+    bus.start()
+    assert bus.write(0xA4)  # Address 0x52 followed by the write bit.
+    ack = bus.write(0x55)
+    bus.stop()
+    received = list(engine.rx_fifo)
+    assert ack == accept_data
+    assert received == ([0x55] if accept_data else [])
+    print(f"{label}: data ACK={ack}, RX={[f'0x{byte:02X}' for byte in received]}")
+PY
+```
+
+```text
+accept: data ACK=True, RX=['0x55']
+reject: data ACK=False, RX=[]
+```
+
+Each output file has 128 bytes, eight little-endian bytes per entry. The
+address matches in both runs. The data policy determines whether a byte is
+acknowledged and enters the RX FIFO. The two images differ at host register
+`0xC6`, inside entry 8. [I²C program builder](../motif/protocols/i2c.py) ·
+[Table format and register map](host-interface.md)
+
+## Run the RTL emulator
+
+Install the simulator dependencies with Icarus Verilog, VVP, and GNU Make on
+your PATH. Run the focused test from the repository root.
+
+```sh
+python -m pip install -r test/requirements.txt
+make -C test COCOTB_TEST_FILTER=runtime_i2c_qualification
+```
+
+The test checks the interface version, writes the program using host SPI,
+then drives a separate I²C bus. It exercises wrong-address NACK, a full RX
+FIFO, a repeated START, and clock stretching until the host provides a TX
+byte. Finally it disables the engine, writes the eight bytes of entry 8,
+enables again, and verifies that the new policy NACKs `0x55`. Look for the
+passing `runtime_i2c_qualification` case in `test/results.xml`. Open
+`test/tb.fst` in a waveform viewer to inspect `tb.uio_in[1]` (SCL),
+`tb.uio_in[2]` (SDA), and `tb.uio_oe[2]` (MOTIF's SDA drive enable).
+[RTL host test and independent controller](../test/test.py)
+
+![Icarus trace of I²C data 0x55 with ACK and NACK after reloading a transaction entry](evidence/i2c-reprogramming.png)
+
+The figure uses actual VCD transitions from the integrated RTL test at a
+20 ns core period. The panels start at 1,885.200 µs and 2,168.740 µs in that
+run and show the same eight data bits followed by the shaded ninth SCL pulse.
+The test uses short digital stimulus phases so the waveform focuses on the
+response. The protocol benchmark covers 100 and 400 kHz separately.
+[Verified gate-level replay](https://github.com/wellitsabhinav/MOTIF-Protocol-Motif-Machine/actions/runs/48573955756/job/149323108106) ·
+[Protocol benchmark](../experiments/jane_street_benchmark/README.md)
+
+## Program the hardware host
+
+Connect host SCLK to `ui_in[0]`, active-low CS to `ui_in[1]`, and MOSI to
+`ui_in[2]`. Read MISO from `uo_out[0]`. The emulated I²C bus uses `uio[1]` for SCL and
+`uio[2]` for SDA with pull-ups suitable for the board. Use a 50 MHz core
+clock for this configuration and allow at least eight core cycles per host
+SPI half-phase.
+
+Each SPI mode-0, MSB-first frame is three bytes under one CS assertion.
+`02 address data` writes a register. `01 address 00` reads a register and
+returns its value during the third byte. For example, after selecting and
+resetting the macro, `01 15 00` reads interface version `0x04`. Deassert
+CS between frames. [Pin assignments](../info.yaml) ·
+[Host SPI and register details](host-interface.md)
+
+| Step | Host action |
+| --- | --- |
+| Disable the engine | Write `0x00` to control register `0x00`. |
+| Select pins and timing | Write `0x08` to `0x01` for clock pin 1, `0x12` to `0x02` for RX/TX pin 2, and `0x06` to `0x06` for the open-drain mask. Write `0x3F` and `0x00` to `0x03` and `0x04` for the 63-cycle setup period. |
+| Select the table path | Write `0x1B` to transaction control `0x16` to enable the table, qualified framing, clock hold, and pad timing checks. |
+| Upload the program | Write the bytes of `i2c-accept.bin` to `0x80` through `0xFF`. |
+| Enable and exchange data | Write `0x09` to control register `0x00`. Send address `0x52` and data `0x55` from the I²C controller. |
+| Read the result | Read the RX count from the low three bits of `0x13`, then read and pop `0x55` from `0x11`. |
+
+To try the second configuration, finish the transfer, disable the engine
+and load `i2c-reject.bin`, then enable it again. The addressed target now
+NACKs the payload. For a narrow update, the RTL test rewrites just entry 8
+at `0xC0`–`0xC7`. Reload the configuration after reset or loss of power.
+[Configuration and reset behavior](host-interface.md) ·
+[Jane Street demo board FAQ](https://blog.janestreet.com/protocol-emulator-asic-competition/#faq)
+
+## Inspect the routed GDSII
+
+1. Extract the verified submission ZIP. It contains
+   `tt_submission/tt_um_wellitsabhinav_motif.gds` and the corresponding
+   LEF, gate-level netlist, and metrics. [Download the verified submission](https://github.com/wellitsabhinav/MOTIF-Protocol-Motif-Machine/releases/download/motif-0541ed6-50mhz/motif-0541ed6-tt_submission.zip)
+2. Open the `.gds` in KLayout and select top cell
+   `tt_um_wellitsabhinav_motif`. Load the pinned CMOS5L layer properties for
+   process layer names. [IHP layer properties](https://github.com/IHP-GmbH/IHP-Open-PDK/blob/2bbec755dc67ca3db0261c3d6163e15735d66710/ihp-sg13cmos5l/libs.tech/klayout/tech/sg13cmos5l.lyp)
+3. Fit the layout to see the 6×4 macro boundary. Toggle Metal2 (`10/0`),
+   Metal3 (`30/0`), and Metal4 (`50/0`) to inspect the top-level routes.
+   Zoom to the boxed region and display Metal1 (`8/0`) to see the wiring
+   within placed cells as well.
+
+![Actual GDSII polygon render showing the full 6 by 4 MOTIF macro and a magnified routing region](evidence/routed-motif-gds.png)
+
+Panel A shows the 1,289.28 × 710.64 µm boundary and top-level Metal2–Metal4.
+Panel B magnifies the same coordinates and includes Metal1–Metal4 geometry
+from the cell hierarchy. Both views render polygons from the GDSII inside the
+verified `0541ed6` package. The build met 50 MHz timing and passed all nine
+Tiny Tapeout prechecks. [Timing, checksum, and precheck results](../README.md#verified-tiny-tapeout-submission)
+
+To harden an RTL revision, use the pinned `gds` GitHub Actions workflow on
+that revision and download its `tt_submission` artifact after the GDS,
+precheck, and gate-level jobs complete. [Pinned Tiny Tapeout workflow](../.github/workflows/gds.yml)
+
+## Historical v3 campaign
+
+The archived instructions below reproduce the older v3 demonstrations,
+physical attempts, and frozen evidence. [V3 campaign report](research/v3_temporal_qualification/final_report.md)
+
+<details>
+<summary>Archived v3 reproduction steps</summary>
 
 MOTIF is an executable digital model and synthesizable RTL for bounded programmable serial I/O. V3 passes logical and cost qualification and has an immutable semantic freeze. Its independently selected LIN prefix passes the unseen logical gate. Physical attempt 2 failed setup timing; the final attempt exceeded the official six-hour execution limit during detailed routing without a physical archive. All three attempts are exhausted and the campaign stops with physical qualification unestablished. See [campaign evidence](research/v3_temporal_qualification/final_report.md) and the [demonstration guide](demo/README.md). Historical v2 and earlier physical results retain their original scope.
 
@@ -129,3 +274,5 @@ checks all 524 file hashes and local HTML links, including the actual terminal
 physical outcome and fixed-attempt stop. The
 [final diagnosis](research/v3_temporal_qualification/physical_attempt_3_diagnosis.md)
 records the subsequent cancellation and fixed attempt-limit stop.
+
+</details>
