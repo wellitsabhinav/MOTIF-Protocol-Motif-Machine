@@ -1,0 +1,14 @@
+# Mode-0 controller. MOSI=0, SCK=1, MISO=2, CS_n=3. Eight clocks per half-period.
+        set 3, 1
+        set 1, 0
+frame:  pull
+        count 8
+        set 3, 0, 2
+bits:   out 0, msb, 4
+        set 1, 1, 3
+        in 2, msb, 3
+        set 1, 0
+        loop bits
+        set 3, 1
+        push
+        jmp frame

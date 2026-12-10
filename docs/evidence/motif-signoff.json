@@ -1,0 +1,108 @@
+{
+  "top": "tt_um_wellitsabhinav_motif",
+  "clock_period_ns": 20,
+  "footprint": "6x4",
+  "die_area_um": [
+    0,
+    0,
+    1289.28,
+    710.64
+  ],
+  "toolchain": {
+    "FLOW_NAME": "LibreLane",
+    "FLOW_VERSION": "3.1.0.dev3",
+    "PDK": "ihp-sg13cmos5l",
+    "PDK_SOURCE": "IHP-Open-PDK",
+    "PDK_VERSION": "2bbec755dc67ca3db0261c3d6163e15735d66710"
+  },
+  "snapshot_commit": "452e87e414a124ccacc382a9943bb3e370d1fdde",
+  "source_sha256": {
+    "info.yaml": "c8bd301439c2a242b9d190191d76542c0f9a45853e0a427f589e8a397738ec4c",
+    "flow-lock.json": "9959e5f1e114fba8377f4274a3ec5eb29df58747a6b45d69d8105a2fb123af47",
+    "src/config.json": "2e4d07628dff9f0afb725c0219f05177c84c93180a07f2b42bab7480b248a7c2",
+    "src/motif_core.sv": "0670fa04cb8d9c457ffdc0ec0c731d030e6c08c4e0d681a597217378aaf3a5f5",
+    "src/motif_event_frontend.sv": "4b6cf79a770568f94773b4eccfb6da14b8b79210596debe536f8087ef9b8298d",
+    "src/motif_fifo.sv": "7b80e8e02a3b68a3bcb4676a8e3eb9693291757f29e8bf19743c4c4a782eea10",
+    "src/motif_host_spi.sv": "1face15dfe01e506757064ad211c51b799bfcaef7ce1d9a9545c7e8a10a22410",
+    "src/motif_pad_guardian.sv": "a4020ce107aa50110619825e5195bc6b8d485b73b74ff187b958e3180cfa6f24",
+    "src/motif_reference_top.sv": "d67b8d13be33af0fe50312e4bfe139b0cadc82dc2eeb925ebef7fb8f48d2efb6",
+    "src/motif_sequential_shift.sv": "1cd1507132c2da441b2bf0caa6f457b38176f2501f557c26d9dba143982b961f",
+    "src/motif_shift_rx_count.sv": "b5d58073f42f87f8a5dfb7a3c8168c749e7f6b5716583d61667fbaceca69ee26",
+    "src/motif_shift_tx.sv": "c1b89b64a5113bf6bf4c163d051021b0091776e5ef288fc3bd44a565ecc68507",
+    "src/motif_timed_sample.sv": "ca916ea7df09324bf962dffa3efba4e6493e1070ec1463a93b9b40739b816847",
+    "src/motif_transaction.sv": "157d79e96c76d271630426bac010c13f08e385ca428bdeccafbc0617e912ce4c",
+    "src/motif_watchdog.sv": "8bc58bf929730f2b81921b4c2cac39ccb6582551813972f7cfce9c41e01d26e5",
+    "src/tt_um_wellitsabhinav_motif.sv": "bac0abf8a2c7fc49851aeb2d2867bcb05efa40191d43300be56c5157c39b75ed"
+  },
+  "verified_layout_sha256": {
+    "tt_um_wellitsabhinav_motif.gds": "816d3e22be90355e4173a791fb92ec493e82e788cb179cfefa651bb5adc2a470",
+    "tt_um_wellitsabhinav_motif.lef": "d1d7f464d15c418532ddebd1e66ab2c9892cf8065aa49a2f702f044a2c1dc096",
+    "tt_um_wellitsabhinav_motif.v": "6889831d95427a41e0af2cfb4e8d291915b561a07eb3530cd0da9bf00cb07491"
+  },
+  "worst_slack_ns": {
+    "nom_fast_1p32V_m40C": {
+      "setup": 9.314242085691678,
+      "hold": 0.07127798553135109
+    },
+    "nom_typ_1p20V_25C": {
+      "setup": 8.060961903917077,
+      "hold": 0.23505642542148786
+    },
+    "nom_slow_1p08V_125C": {
+      "setup": 4.83760867279606,
+      "hold": 0.5313345469551634
+    }
+  },
+  "routed_standard_cell_area_um2": 263943,
+  "routing_drc_errors": 0,
+  "magic_drc_errors": 0,
+  "lvs_error_metrics": {
+    "design__lvs_error__count": 0
+  },
+  "antenna_violating_nets": 0,
+  "max_transition_violations": 0,
+  "max_capacitance_violations": 0,
+  "max_fanout_violations": 0,
+  "precheck": {
+    "KLayout pin label overlapping drawing": true,
+    "KLayout SG13CMOS5L DRC": true,
+    "KLayout zero area": true,
+    "KLayout Checks": true,
+    "Pin check": true,
+    "Boundary check": true,
+    "Layer check": true,
+    "Cell name check": true,
+    "Analog pin check": true
+  },
+  "routed_functional": {
+    "runtime_temporal_validation": true,
+    "runtime_one_wire_training": true,
+    "runtime_protocol_configurations": true,
+    "runtime_i2c_qualification": true,
+    "runtime_microwire_qualification": true
+  },
+  "klayout_antenna": {
+    "gds_sha256": "816d3e22be90355e4173a791fb92ec493e82e788cb179cfefa651bb5adc2a470",
+    "violations": 0,
+    "rule_counts": {}
+  },
+  "submission_zip_sha256": "a2a18b0bf5d190e9ce865eb8e3e9db63180a005582519d64a9b7a34d4c75ba51",
+  "typical_power_uw": {
+    "i2c_100k": 6600.0,
+    "i2c_400k": 6610.0,
+    "spi": 6830.0,
+    "uart": 6820.0
+  },
+  "routed_vcd_sha256": {
+    "i2c_100k": "a58dd377c85dc369b3ea4436e26fdbcaac1a867f378b4580832b1c0865f02e04",
+    "i2c_400k": "ce25539f63e385634d72091c0d333b154b74c2c367ea1909c1a8a142b8b4b9f1",
+    "spi": "da674b4bd50c28237f296b2bbfeafe992665ecc6c644f5bfc5b604a6e0672f4c",
+    "uart": "0cffeca289dfca0e305e7d76f357ecae654b6ee571fc8b5e4a017555fb8cfb52"
+  },
+  "clock_tree_power_uw": {
+    "i2c_100k": 2700.0,
+    "i2c_400k": 2700.0,
+    "spi": 2700.0,
+    "uart": 2700.0
+  }
+}

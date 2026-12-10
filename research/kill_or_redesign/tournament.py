@@ -157,13 +157,13 @@ def sources(variant):
     return dest
 
 
-def buffer_netlist(data,limit=8):
+def buffer_netlist(data,limit=8,top=TOP):
     """Fixed, technology-buffer-only fanout tree. No Boolean function changes.
 
     Ideal wires and arbitrary sink grouping make this an optimistic bound,
     never placement or congestion evidence. Applied identically to every variant.
     """
-    m=data['modules'][TOP];cells=m['cells'];loads=defaultdict(list);clock_bits=set(m['ports']['clk']['bits'])
+    m=data['modules'][top];cells=m['cells'];loads=defaultdict(list);clock_bits=set(m['ports']['clk']['bits'])
     maxbit=max(b for n in m['netnames'].values() for b in n['bits'] if isinstance(b,int))
     for name,c in list(cells.items()):
         for p,bits in c['connections'].items():

@@ -1,0 +1,214 @@
+{
+  "benchmark_source": "https://blog.janestreet.com/protocol-emulator-asic-competition/",
+  "timing_model": "20 ns, ideal clock/wires, 4 ns I/O budgets",
+  "power_model": "zero-delay buffered gate VCD pin activity with typical CMOS5L Liberty",
+  "opensta": "OpenSTA 2.0.17 GITDIR-NOT Copyright (c) 2019, Parallax Software, Inc.",
+  "source_commit": "8836138774bfe0fa3e25e948d89569955677a64a",
+  "liberty_sha256": {
+    "sg13cmos5l_stdcell_typ_1p20V_25C.lib": "34163f3e7de9f854afac57332ba06f1739b78e7ac35660a8a5ddd39c570124ad",
+    "sg13cmos5l_stdcell_slow_1p08V_125C.lib": "3ee222c580ba33acb2131ac2bf224ff8ee9700751835b73aaec72b670bb31d3c"
+  },
+  "guardian": {
+    "isa_guard": {
+      "cells": 41,
+      "cell_area_um2": 342.9216
+    },
+    "motif_pad_guardian": {
+      "cells": 54,
+      "cell_area_um2": 540.3888
+    },
+    "motif_watchdog": {
+      "cells": 229,
+      "cell_area_um2": 2890.0746
+    }
+  },
+  "full_receipt_sha256": "27d196ee10c4dceb5e4a52ea4c44ee330dab50646ba7103b766d1cbd35c24540",
+  "designs": {
+    "isa": {
+      "area": {
+        "top": "motif_control_isa",
+        "yosys": "Yosys 0.30+48 (git sha1 b5b0b7e83, x86_64-w64-mingw32-g++ 13.1.0 -march=nocona -msahf -mtune=generic -O2 -Os)",
+        "rtl_source_sha256": {
+          "src/motif_event_frontend.sv": "4b6cf79a770568f94773b4eccfb6da14b8b79210596debe536f8087ef9b8298d",
+          "src/motif_pad_guardian.sv": "a4020ce107aa50110619825e5195bc6b8d485b73b74ff187b958e3180cfa6f24",
+          "experiments/control_isa/motif_control_isa.sv": "168ae8717822c32992d50a973a4d50b2497e8b805344446b3dd53051e6843c97"
+        },
+        "raw_cell_area_um2": 77276.43,
+        "raw_cells": 3011,
+        "flip_flops": 923,
+        "flop_area_um2": 45216.6624,
+        "fanout_tree_buffers": 482,
+        "buffered_cells": 3493,
+        "buffered_cell_area_um2": 84272.7564,
+        "raw_netlist_sha256": "c3e09ec738d24766cc26a14e288fc24f3a786f1575c088323fe9e6d66394335b",
+        "buffered_netlist_sha256": "81e85c2b7e6d9ad3f85d5501834ebe741f4964b9e7f4be731c3c09e15d66d7a4"
+      },
+      "timing": {
+        "raw_typ": {
+          "worst_setup_slack_ns": 8.869453,
+          "setup_tns_ns": 0.0
+        },
+        "raw_slow": {
+          "worst_setup_slack_ns": 2.97878,
+          "setup_tns_ns": 0.0
+        },
+        "buffered_typ": {
+          "worst_setup_slack_ns": 10.449605,
+          "setup_tns_ns": 0.0
+        },
+        "buffered_slow": {
+          "worst_setup_slack_ns": 9.705172,
+          "setup_tns_ns": 0.0
+        }
+      },
+      "profiles": {
+        "uart": {
+          "power_uw": {
+            "internal": 5081.121810000001,
+            "switching": 5.88449575,
+            "leakage": 1.04688377,
+            "total": 5088.05318
+          },
+          "trace_sha256": {
+            "rtl": "86fb468173be2a41272abf8b92ec9218bcae2d96090048e1958436106f423aee",
+            "gate": "1bc5f9c60ab80400a7ab75e154a40e4b1db7e7f164f3f5eaf91fec5956e37834"
+          }
+        },
+        "spi": {
+          "power_uw": {
+            "internal": 5448.43171,
+            "switching": 78.7882745,
+            "leakage": 1.04688377,
+            "total": 5528.26701
+          },
+          "trace_sha256": {
+            "rtl": "69c767dc8c378be5b7a46e4f4e12fe76cda04819003943b0d697651cfad66f37",
+            "gate": "474acb961db0a75c009cf7f48000a0e4bd131d992dd4fc3a014d935734ce4f37"
+          }
+        },
+        "i2c_100k": {
+          "power_uw": {
+            "internal": 5172.72996,
+            "switching": 7.06714445,
+            "leakage": 1.04688377,
+            "total": 5180.84411
+          },
+          "trace_sha256": {
+            "rtl": "1229e800718c9d5e524e6c4a1f9f55742d36f1a33012e758e47185f8dd97f078",
+            "gate": "135904e27d0e5ac24f4e25f59e9ed4051da2733550e67cd8ce41a7938b9358e9"
+          }
+        },
+        "i2c_400k": {
+          "power_uw": {
+            "internal": 5179.127210000001,
+            "switching": 13.6932458,
+            "leakage": 1.04688377,
+            "total": 5193.86726
+          },
+          "trace_sha256": {
+            "rtl": "db981173a98672e11f3d2ba207d7128364c21a2a65ac990b2c40cdfa3fb574a8",
+            "gate": "65ad87c16b23bdb6dd35bb127d299fc1dfb939b10fd6befea2e7bb37029f25a2"
+          }
+        }
+      }
+    },
+    "integrated": {
+      "area": {
+        "top": "tt_um_wellitsabhinav_motif",
+        "yosys": "Yosys 0.30+48 (git sha1 b5b0b7e83, x86_64-w64-mingw32-g++ 13.1.0 -march=nocona -msahf -mtune=generic -O2 -Os)",
+        "rtl_source_sha256": {
+          "src/motif_core.sv": "6b35ebdc0da5dabcd3ce1043985fb976c426b56d531bbe5ccaab87829a83fde0",
+          "src/motif_event_frontend.sv": "4b6cf79a770568f94773b4eccfb6da14b8b79210596debe536f8087ef9b8298d",
+          "src/motif_fifo.sv": "7b80e8e02a3b68a3bcb4676a8e3eb9693291757f29e8bf19743c4c4a782eea10",
+          "src/motif_host_spi.sv": "1face15dfe01e506757064ad211c51b799bfcaef7ce1d9a9545c7e8a10a22410",
+          "src/motif_pad_guardian.sv": "a4020ce107aa50110619825e5195bc6b8d485b73b74ff187b958e3180cfa6f24",
+          "src/motif_reference_top.sv": "d67b8d13be33af0fe50312e4bfe139b0cadc82dc2eeb925ebef7fb8f48d2efb6",
+          "src/motif_sequential_shift.sv": "1cd1507132c2da441b2bf0caa6f457b38176f2501f557c26d9dba143982b961f",
+          "src/motif_shift_rx_count.sv": "b5d58073f42f87f8a5dfb7a3c8168c749e7f6b5716583d61667fbaceca69ee26",
+          "src/motif_shift_tx.sv": "c1b89b64a5113bf6bf4c163d051021b0091776e5ef288fc3bd44a565ecc68507",
+          "src/motif_timed_sample.sv": "ca916ea7df09324bf962dffa3efba4e6493e1070ec1463a93b9b40739b816847",
+          "src/motif_transaction.sv": "151f01a06ca9968e7629c99f59a2fcdef776a90de0966b0e98dbf2ae1aa0ad02",
+          "src/motif_watchdog.sv": "8bc58bf929730f2b81921b4c2cac39ccb6582551813972f7cfce9c41e01d26e5",
+          "src/tt_um_wellitsabhinav_motif.sv": "50083e898b996b84c4b154ce43249d5e5b48a9ecb95dc8df705b3f853de46def"
+        },
+        "raw_cell_area_um2": 158462.0226,
+        "raw_cells": 9309,
+        "flip_flops": 1540,
+        "flop_area_um2": 75442.752,
+        "fanout_tree_buffers": 1699,
+        "buffered_cells": 11008,
+        "buffered_cell_area_um2": 183123.3474,
+        "raw_netlist_sha256": "c85807c2f0d532578f1200d392fb7194777879ca1e8fcc1ea025c5a09165a8c4",
+        "buffered_netlist_sha256": "d7e070529e0fce957f315b7670a214d12d68cf8616b141e683bdaae867b52513"
+      },
+      "timing": {
+        "raw_typ": {
+          "worst_setup_slack_ns": -15.721619,
+          "setup_tns_ns": -1185.949951
+        },
+        "raw_slow": {
+          "worst_setup_slack_ns": -34.467773,
+          "setup_tns_ns": -13740.417969
+        },
+        "buffered_typ": {
+          "worst_setup_slack_ns": 9.226828,
+          "setup_tns_ns": 0.0
+        },
+        "buffered_slow": {
+          "worst_setup_slack_ns": 7.799179,
+          "setup_tns_ns": 0.0
+        }
+      },
+      "profiles": {
+        "uart": {
+          "power_uw": {
+            "internal": 8426.27883,
+            "switching": 5.44328077,
+            "leakage": 2.35342895,
+            "total": 8434.075859999999
+          },
+          "trace_sha256": {
+            "rtl": "170876ea7427aa64063727a438e142260613093135702040fa29442c07d13b4a",
+            "gate": "e5be56fbb8cd7434838d1ddbaf33daca3edc9e1670c9c6dcfb19052ed69f7fa9"
+          }
+        },
+        "spi": {
+          "power_uw": {
+            "internal": 8412.06592,
+            "switching": 6.53829193,
+            "leakage": 2.35342895,
+            "total": 8420.95725
+          },
+          "trace_sha256": {
+            "rtl": "c8e3ad1df77c3b77903062bebb9c1e203828f182f69d777092c80cab18469795",
+            "gate": "1499708f2f65b7d592528a97e4ca106cf604f96266232b837e7c22f187365fc2"
+          }
+        },
+        "i2c_100k": {
+          "power_uw": {
+            "internal": 8600.01147,
+            "switching": 2.9479620000000004,
+            "leakage": 2.35342895,
+            "total": 8605.31256
+          },
+          "trace_sha256": {
+            "rtl": "159c07130ee92588f4bb5d8552ec4b31aca51f4257349cfe46aa606193069c50",
+            "gate": "78779a31e95bac2cd49aabad4f5221ccd63d2ad8634edf84a0b4976736eca6d4"
+          }
+        },
+        "i2c_400k": {
+          "power_uw": {
+            "internal": 8606.59312,
+            "switching": 4.31554781,
+            "leakage": 2.35342895,
+            "total": 8613.26233
+          },
+          "trace_sha256": {
+            "rtl": "605a1bede95271cbca96705508e2ad8aa690affcd813a0c203d82a4aa0b8b7fb",
+            "gate": "1d4a9c695536c8ee7d1999b1f5545cd8b76d5dee365b00b599d7f3b17f4ee05b"
+          }
+        }
+      }
+    }
+  }
+}

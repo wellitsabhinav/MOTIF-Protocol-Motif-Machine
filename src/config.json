@@ -22,6 +22,20 @@
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
   "CLOCK_PERIOD": 20,
 
+  "//": "Repair timing before detailed routing and reserve margin for extracted wire delay.",
+  "RUN_POST_GRT_DESIGN_REPAIR": true,
+  "RUN_POST_GRT_RESIZER_TIMING": true,
+  "GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH": 180,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 45,
+  "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 30,
+  "GRT_RESIZER_SETUP_SLACK_MARGIN": 8.5,
+  "GRT_RESIZER_SETUP_REPAIR_TNS_PCT": 100,
+  "SETUP_VIOLATION_CORNERS": ["*"],
+
+  "//": "Repair antenna exposure before detailed routing and allow additional repair passes.",
+  "GRT_ANTENNA_REPAIR_MARGIN": 35,
+  "DRT_ANTENNA_REPAIR_ITERS": 6,
+
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
@@ -66,6 +80,7 @@
 
   "//": "Clock",
   "RUN_CTS": 1,
+  "CTS_SINK_CLUSTERING_SIZE": 6,
 
   "//": "Don't generate power rings",
   "FP_PDN_MULTILAYER": 0,

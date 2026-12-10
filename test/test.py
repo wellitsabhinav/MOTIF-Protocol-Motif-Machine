@@ -8,6 +8,8 @@ from motif.transaction import (host_bytes, Entry, RX, RISING, WAIT, HALT, progra
                                temporal_wait, TEMPORAL, INTERRUPT_BRANCH)
 from tools.exchange_decomposition import microwire_config
 
+HOST_INTERFACE_VERSION = 4
+
 
 async def load_table(driver, words, start=0, end=128):
     data=host_bytes(words)
@@ -23,7 +25,7 @@ async def runtime_temporal_validation(dut):
     await driver.tick(4)
     dut.rst_n.value = 1
     await driver.tick()
-    assert await driver.transaction(1, 21) == 3
+    assert await driver.transaction(1, 21) == HOST_INTERFACE_VERSION
     await load_table(driver, program([Entry(HALT)]))
     await driver.transaction(2, 22, 1)
     invalid = [Entry(WAIT, flags=TEMPORAL, argument=3),
@@ -313,7 +315,7 @@ async def runtime_i2c_qualification(dut):
     await driver.tick(4)
     dut.rst_n.value = 1
     await driver.tick()
-    assert await driver.transaction(1, 21) == 3
+    assert await driver.transaction(1, 21) == HOST_INTERFACE_VERSION
     assert await driver.transaction(1, 9) == 0
     assert await driver.transaction(1, 10) == 0
     await load_table(driver,target().program)
@@ -376,7 +378,7 @@ async def runtime_i2c_qualification(dut):
     assert int(dut.uio_oe.value) == 0
     dut.rst_n.value = 1
     await driver.tick()
-    assert await driver.transaction(1, 21) == 3
+    assert await driver.transaction(1, 21) == HOST_INTERFACE_VERSION
     assert await driver.transaction(1, 22) == 0
     assert await driver.transaction(1, 19) == 0
 

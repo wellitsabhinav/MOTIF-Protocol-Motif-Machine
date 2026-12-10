@@ -12,14 +12,14 @@ module motif_transaction (
     output wire rx_fire_o, tx_fire_o, tx_load_o,
     output wire rx_push_o, rx_block_o, tx_retire_o,
     output wire [7:0] tx_load_data_o,
-    output reg [15:0] rx_next_o,
-    output reg [3:0] rx_count_next_o,
-    output reg [4:0] rx_length_o,
-    output reg rx_timer_o,
+    output wire [15:0] rx_next_o,
+    output wire [3:0] rx_count_next_o,
+    output wire [4:0] rx_length_o,
+    output wire rx_timer_o,
     output wire [7:0] rx_data_o,
     output wire turnaround_o, mismatch_o, fault_o, terminate_o,
-    output reg field_complete_o,
-    output reg [15:0] completed_field_o,
+    output wire field_complete_o,
+    output wire [15:0] completed_field_o,
     output reg [10:0] fires_o,
     output reg [19:0] events_o,
     output reg [3:0] pc_o,
@@ -30,8 +30,8 @@ module motif_transaction (
     output reg [15:0] temporal_count_o,
     output reg temporal_started_o,
     output wire temporal_done_o,
-    output reg [15:0] executed_pcs_o,
-    output reg [2:0] executed_count_o
+    output wire [15:0] executed_pcs_o,
+    output wire [2:0] executed_count_o
 );
     localparam RX=0, DECIDE=1, RESPOND=2, HANDOFF=3, WAIT=4, TX=5, HALT=6, CONTINUE=7;
     localparam ALWAYS=0, TIMER=3, CHAIN=5;
@@ -207,7 +207,8 @@ module motif_transaction (
     assign tx_load_data_o = sample.tx_head;
     assign waiting_timer_o = !halted_o && head_timed_wait;
 
-    reg [3:0] next_pc;
+    reg take_alternate;
+    wire [3:0] next_pc = take_alternate ? uop.alternate : uop.successor;
     reg next_desired, next_role, next_accepted, next_response, next_halted;
     reg next_enable, next_value, next_hold;
     reg [15:0] next_field;
@@ -216,7 +217,11 @@ module motif_transaction (
     reg [5:0] handoff;
     reg [4:0] response_result;
     reg [2:0] wait_result;
-    reg [15:0] rx_mask;
+    wire [4:0] rx_length = uop.argument[4:0];
+    wire rx_timer = uop.trigger[TIMER];
+    reg [15:0] rx_word, rx_mask;
+    reg [3:0] rx_count;
+    reg field_complete;
     reg predicate;
     reg [10:0] step_fires;
     reg [19:0] step_events;
@@ -229,18 +234,30 @@ module motif_transaction (
     assign mismatch_o = execute && mismatch;
     assign terminate_o = execute && terminate;
     wire cancel = clear_i || fault_o || mismatch_o || terminate_o;
-    assign rx_fire_o = shift_rx && !cancel;
-    assign tx_fire_o = shift_tx && !cancel;
-    assign tx_load_o = load_tx && !cancel;
+    assign rx_fire_o = execute && shift_rx && !cancel;
+    assign tx_fire_o = execute && shift_tx && !cancel;
+    assign tx_load_o = execute && load_tx && !cancel;
+    assign rx_next_o = execute ? rx_word : rx_value_i;
+    assign rx_count_next_o = execute ? rx_count : rx_count_i;
+    assign rx_length_o = execute && uop.op[RX] ? rx_length : 5'd8;
+    assign rx_timer_o = execute && uop.op[RX] && rx_timer;
+    assign field_complete_o = execute && field_complete;
+    assign completed_field_o = field_complete_o ? rx_word : 16'd0;
+    assign executed_pcs_o = execute ? {12'b0, pc_o} : 16'd0;
+    assign executed_count_o = execute ? 3'd1 : 3'd0;
     wire advance = execute && advanced;
-    wire [3:0] fetch_pc = advance && !cancel ? next_pc : 4'd0;
-    wire [63:0] fetched_word = program_i[{fetch_pc, 6'b0} +: 64];
-    uop_t fetched_uop;
-    observer_t fetched_observer;
+    // Resolve the successor independently of execution and cancellation.
+    // A reset or an abort reloads word zero directly at the register boundary.
+    wire [63:0] fetched_word = program_i[{next_pc, 6'b0} +: 64];
+    wire [63:0] first_word = program_i[63:0];
+    uop_t fetched_uop, first_uop;
+    observer_t fetched_observer, first_observer;
     assign fetched_uop = predecode({fetched_word[63], fetched_word[57:0]});
     assign fetched_observer = {fetched_word[52:37], !fetched_word[13], fetched_word[21],
                                fetched_uop.op[WAIT] && fetched_uop.flags[2]};
-    wire [63:0] first_word = program_i[63:0];
+    assign first_uop = predecode({first_word[63], first_word[57:0]});
+    assign first_observer = {first_word[52:37], !first_word[13], first_word[21],
+                             first_uop.op[WAIT] && first_uop.flags[2]};
     wire first_temporal = first_word[2:0]==WAIT && first_word[55];
     wire seed_observer = acquire_i && first_temporal && (!first_word[13] || bit_i==first_word[21]);
     wire observer_match = observer.delay_mode || bit_i==observer.level;
@@ -249,127 +266,125 @@ module motif_transaction (
     assign temporal_done_o = temporal_ready && temporal_started_o;
 
     always @* begin
-        next_pc=pc_o; next_desired=desired_role_o; next_role=role_o; next_accepted=accepted_o;
+        take_alternate=0; next_desired=desired_role_o; next_role=role_o; next_accepted=accepted_o;
         next_response=response_o; next_field=pending_field_o;
         next_enable=working_enable; next_value=working_value; next_hold=working_hold; next_halted=halted_o;
-        rx_next_o=rx_value_i; rx_count_next_o=rx_count_i; rx_length_o=8; rx_timer_o=0;
-        field_complete_o=0; completed_field_o=0;
-        step_fires=0; step_events=0; executed_pcs_o=0; executed_count_o=0;
+        rx_word=rx_value_i; rx_count=rx_count_i; field_complete=0;
+        step_fires=0; step_events=0;
         advanced=0; push=0; load_tx=0; shift_tx=0; shift_rx=0; start_timer=0;
         step_fault=0; mismatch=0; terminate=0;
         decision=0; handoff=0; response_result=0; wait_result=0; rx_mask=0; predicate=0;
 
-        if (execute) begin
-            executed_pcs_o={12'b0, pc_o}; executed_count_o=1;
-            (* parallel_case *) case (1'b1)
-                uop.op[RX]: begin
-                    step_fires[3]=1; shift_rx=1; rx_length_o=uop.argument[4:0]; rx_timer_o=uop.trigger[TIMER];
-                    if (rx_length_o==0 || rx_length_o>16) step_fault=1;
-                    else begin
-                        rx_mask=16'hffff >> (5'd16-rx_length_o);
-                        rx_next_o=lsb_i ? (rx_value_i >> 1) |
-                            ({15'b0,(rx_timer_o ? sample.settled_bit : sample.bit_value)} << (rx_length_o-1'b1)) :
-                            ((rx_value_i << 1) | {15'b0,(rx_timer_o ? sample.settled_bit : sample.bit_value)}) & rx_mask;
-                        if ({1'b0, rx_count_i}==rx_length_o-1'b1) begin
-                            rx_count_next_o=0; next_field=rx_next_o; next_pc=uop.successor; advanced=1;
-                            field_complete_o=1; completed_field_o=rx_next_o; step_events[1]=1;
-                        end else rx_count_next_o=rx_count_i+1'b1;
-                    end
+        (* parallel_case *) case (1'b1)
+            uop.op[RX]: begin
+                step_fires[3]=1; shift_rx=1;
+                if (rx_length==0 || rx_length>16) step_fault=1;
+                else begin
+                    rx_mask=16'hffff >> (5'd16-rx_length);
+                    rx_word=lsb_i ? (rx_value_i >> 1) |
+                        ({15'b0,(rx_timer ? sample.settled_bit : sample.bit_value)} << (rx_length-1'b1)) :
+                        ((rx_value_i << 1) | {15'b0,(rx_timer ? sample.settled_bit : sample.bit_value)}) & rx_mask;
+                    if ({1'b0, rx_count_i}==rx_length-1'b1) begin
+                        rx_count=0; next_field=rx_word; advanced=1;
+                        field_complete=1; step_events[1]=1;
+                    end else rx_count=rx_count_i+1'b1;
                 end
-                uop.op[DECIDE]: begin
-                    step_fires[6]=1;
-                    decision=field_decision(pending_field_o,uop.value,uop.mask,uop.argument[5:0],
-                        uop.flags[0],uop.flags[2],uop.flags[3],desired_role_o,sample.rx_full,transmit_i);
-                    next_desired=decision[1]; next_accepted=decision[0];
-                    push=decision[0] && uop.flags[1];
-                    step_events[decision[0] ? 2:3]=1;
-                    next_pc=decision[0] || !uop.flags[4] ? uop.successor : uop.alternate;
+            end
+            uop.op[DECIDE]: begin
+                step_fires[6]=1;
+                decision=field_decision(pending_field_o,uop.value,uop.mask,uop.argument[5:0],
+                    uop.flags[0],uop.flags[2],uop.flags[3],desired_role_o,sample.rx_full,transmit_i);
+                next_desired=decision[1]; next_accepted=decision[0];
+                push=decision[0] && uop.flags[1];
+                step_events[decision[0] ? 2:3]=1;
+                take_alternate=!decision[0] && uop.flags[4];
+                advanced=1;
+            end
+            uop.op[RESPOND]: begin
+                step_fires[8]=1;
+                response_result=boundary_response(uop.argument[1:0],uop.flags[2:0],uop.value[0],
+                    accepted_o,response_o,sample.bit_value,sample_event,complete_event,working_enable,working_value);
+                next_enable=response_result[2]; next_value=response_result[1]; next_response=response_result[0];
+                take_alternate=!response_result[3];
+                if (response_result[4]) begin
                     advanced=1;
+                    if (head_capture) step_events[response_result[3] ? 7:8]=1;
+                    else step_events[uop.argument[1:0]==3 ? 5:4]=1;
+                end else if (head_capture && sample_event) step_events[6]=1;
+            end
+            uop.op[HANDOFF]: begin
+                step_fires[7]=1;
+                handoff=direction_handoff(uop.argument[1:0],desired_role_o,transmit_i,sample.tx_empty,
+                    lsb_i ? sample.tx_head[0] : sample.tx_head[7],uop.flags[0]);
+                next_role=handoff[3];
+                take_alternate=!handoff[3];
+                if (handoff[5]) step_fault=1;
+                else if (handoff[3]) begin
+                    load_tx=1; step_fires[4]=1; next_enable=1; next_value=handoff[0];
+                    start_timer=handoff[4];
+                end else begin
+                    next_enable=0; next_hold=0;
                 end
-                uop.op[RESPOND]: begin
-                    step_fires[8]=1;
-                    response_result=boundary_response(uop.argument[1:0],uop.flags[2:0],uop.value[0],
-                        accepted_o,response_o,sample.bit_value,sample_event,complete_event,working_enable,working_value);
-                    next_enable=response_result[2]; next_value=response_result[1]; next_response=response_result[0];
-                    if (response_result[4]) begin
-                        next_pc=response_result[3] ? uop.successor : uop.alternate; advanced=1;
-                        if (head_capture) step_events[response_result[3] ? 7:8]=1;
-                        else step_events[uop.argument[1:0]==3 ? 5:4]=1;
-                    end else if (head_capture && sample_event) step_events[6]=1;
-                end
-                uop.op[HANDOFF]: begin
-                    step_fires[7]=1;
-                    handoff=direction_handoff(uop.argument[1:0],desired_role_o,transmit_i,sample.tx_empty,
-                        lsb_i ? sample.tx_head[0] : sample.tx_head[7],uop.flags[0]);
-                    next_role=handoff[3];
-                    if (handoff[5]) step_fault=1;
-                    else if (handoff[3]) begin
-                        load_tx=1; step_fires[4]=1; next_enable=1; next_value=handoff[0];
-                        start_timer=handoff[4]; next_pc=uop.successor;
-                    end else begin
-                        next_enable=0; next_hold=0; next_pc=uop.alternate;
+                advanced=1;
+            end
+            uop.op[WAIT]: begin
+                step_fires[9]=1;
+                if (head_temporal) begin
+                    step_fires[10]=1; next_hold=0;
+                    take_alternate=!temporal_done_o;
+                    if (!uop.trigger[ALWAYS] || uop.argument[7:1]!=7'b0000001 || uop.mask==0 ||
+                        uop.value[15:1]!=0 || uop.flags[1:0]!=0 || uop.flags[4] ||
+                        (!uop.argument[0] && (uop.value[0] || uop.flags[3]))) step_fault=1;
+                    else if (temporal_ready) begin
+                        advanced=1; step_events[9]=temporal_done_o;
                     end
-                    advanced=1;
+                end else begin
+                    wait_result=wait_policy(uop.argument[1:0],uop.flags[1:0],desired_role_o,
+                        sample.tx_empty,sample.rx_full,root_step && sample.settled,
+                        sample.settled_bit,sample.tx_bit,sample.bit_value,uop.value[0]);
+                    next_hold=wait_result[1];
+                    if (wait_result[2]) mismatch=1;
+                    else if (wait_result[0]) begin advanced=1; step_events[9]=1; end
                 end
-                uop.op[WAIT]: begin
-                    step_fires[9]=1;
-                    if (head_temporal) begin
-                        step_fires[10]=1; next_hold=0;
-                        if (!uop.trigger[ALWAYS] || uop.argument[7:1]!=7'b0000001 || uop.mask==0 ||
-                            uop.value[15:1]!=0 || uop.flags[1:0]!=0 || uop.flags[4] ||
-                            (!uop.argument[0] && (uop.value[0] || uop.flags[3]))) step_fault=1;
-                        else if (temporal_ready) begin
-                            next_pc=temporal_done_o ? uop.successor : uop.alternate;
-                            advanced=1; step_events[9]=temporal_done_o;
-                        end
-                    end else begin
-                        wait_result=wait_policy(uop.argument[1:0],uop.flags[1:0],desired_role_o,
-                            sample.tx_empty,sample.rx_full,root_step && sample.settled,
-                            sample.settled_bit,sample.tx_bit,sample.bit_value,uop.value[0]);
-                        next_hold=wait_result[1];
-                        if (wait_result[2]) mismatch=1;
-                        else if (wait_result[0]) begin next_pc=uop.successor; advanced=1; step_events[9]=1; end
-                    end
-                end
-                uop.op[TX]: begin
-                    step_fires[4]=1; shift_tx=1;
-                    if (tx_remaining_i==0) step_fault=1;
-                    else begin
-                        next_enable=1; next_value=lsb_i ? tx_value_i[1] : tx_value_i[6];
-                        if (tx_remaining_i==(uop.flags[0] ? 4'd2:4'd1)) begin
-                            if (uop.flags[1]) next_enable=0;
-                            if (uop.flags[2]) next_response=0;
-                            next_pc=uop.successor; advanced=1; step_events[11]=1;
-                        end
+            end
+            uop.op[TX]: begin
+                step_fires[4]=1; shift_tx=1;
+                if (tx_remaining_i==0) step_fault=1;
+                else begin
+                    next_enable=1; next_value=lsb_i ? tx_value_i[1] : tx_value_i[6];
+                    if (tx_remaining_i==(uop.flags[0] ? 4'd2:4'd1)) begin
+                        if (uop.flags[1]) next_enable=0;
+                        if (uop.flags[2]) next_response=0;
+                        advanced=1; step_events[11]=1;
                     end
                 end
-                uop.op[HALT]: begin
-                    next_halted=1;
-                    if (!uop.flags[1]) begin next_enable=0; next_hold=0; end
-                    terminate=uop.flags[0]; step_events[15]=terminate; step_events[12]=1;
-                end
-                uop.op[CONTINUE]: begin
-                    case (uop.argument[2:0])
-                        0: predicate=1;
-                        1: predicate=accepted_o;
-                        2: predicate=response_o;
-                        3: predicate=desired_role_o;
-                        4: predicate=sample.rx_full;
-                        5: predicate=sample.tx_empty;
-                        default: step_fault=1;
-                    endcase
-                    next_pc=predicate ? uop.successor : uop.alternate; advanced=1;
-                end
-                default: step_fault=1;
-            endcase
-            if ((load_tx || shift_tx) && (seen_load || seen_shift)) step_fault=1;
-            if (push && pending_push) step_fault=1;
-        end
+            end
+            uop.op[HALT]: begin
+                next_halted=1;
+                if (!uop.flags[1]) begin next_enable=0; next_hold=0; end
+                terminate=uop.flags[0]; step_events[15]=terminate; step_events[12]=1;
+            end
+            uop.op[CONTINUE]: begin
+                case (uop.argument[2:0])
+                    0: predicate=1;
+                    1: predicate=accepted_o;
+                    2: predicate=response_o;
+                    3: predicate=desired_role_o;
+                    4: predicate=sample.rx_full;
+                    5: predicate=sample.tx_empty;
+                    default: step_fault=1;
+                endcase
+                take_alternate=!predicate; advanced=1;
+            end
+            default: step_fault=1;
+        endcase
+        if ((load_tx || shift_tx) && (seen_load || seen_shift)) step_fault=1;
+        if (push && pending_push) step_fault=1;
     end
 
     always @* begin
-        fires_o=step_fires;
-        events_o=step_events;
+        fires_o=execute ? step_fires : 11'd0;
+        events_o=execute ? step_events : 20'd0;
         if (observe && !advance) begin
             fires_o[10]=1;
             events_o[17]=observer_match && !temporal_started_o;
@@ -398,8 +413,8 @@ module motif_transaction (
             completed_field_rx_full<=0;
             // A disabled or cancelled descriptor cannot execute. Refill PC 0 on
             // every idle edge and on acquisition, including after host writes.
-            uop<=fetched_uop;
-            observer<=fetched_observer;
+            uop<=first_uop;
+            observer<=first_observer;
             temporal_count_o<=seed_observer && rst_n ? 16'd1 : 16'd0;
             temporal_started_o<=seed_observer && rst_n;
             temporal_ready<=seed_observer && rst_n && first_word[52:37]==1;
@@ -422,7 +437,7 @@ module motif_transaction (
                     queued_valid<=0;
                     busy<=1;
                 end
-                pc_o<=next_pc; desired_role_o<=next_desired; role_o<=next_role;
+                desired_role_o<=next_desired; role_o<=next_role;
                 accepted_o<=next_accepted; response_o<=next_response; pending_field_o<=next_field;
                 working_enable<=next_enable; working_value<=next_value; working_hold<=next_hold; halted_o<=next_halted;
                 visited[pc_o]<=1;
@@ -436,6 +451,7 @@ module motif_transaction (
                 commit_valid<=!advanced || !uop.flags[CHAIN];
                 completed_field_rx_full<=advanced && uop.op[RX] && !uop.flags[CHAIN] && sample.rx_full;
                 if (advanced) begin
+                    pc_o<=next_pc;
                     uop<=fetched_uop;
                     observer<=fetched_observer;
                     temporal_count_o<=0; temporal_started_o<=0; temporal_ready<=0;

@@ -1,0 +1,10 @@
+# 8N1 TX on pin 0, 434 core clocks per bit (about 115200 baud at 50 MHz).
+        set 0, 1
+frame:  pull
+        count 8
+        set 0, 0, 433
+bits:   out 0, lsb, 431
+        loop bits
+        nop                 # Matches the taken loop's fetch cycle on the final bit.
+        set 0, 1, 433
+        jmp frame

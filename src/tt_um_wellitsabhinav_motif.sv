@@ -16,8 +16,9 @@ module tt_um_wellitsabhinav_motif #(parameter REFERENCE=0) (
     reg [15:0] period, watchdog;
     reg [7:0] fill, open_drain;
     reg [4:0] transaction_control;
-    reg [1023:0] transaction_program;
+    wire [1023:0] transaction_program;
     reg config_rejected, empty_read;
+    reg exchange_config_valid;
     reg invalid_program;
     reg [63:0] entry;
     integer slot;
@@ -44,8 +45,11 @@ module tt_um_wellitsabhinav_motif #(parameter REFERENCE=0) (
         if (!rst_n) begin
             control <= 7'h08; pins_low <= 6'h08; pins_high <= 6'h1a;
             period <= 434; watchdog <= 0; fill <= 255; open_drain <= 0; config_rejected <= 0; empty_read <= 0;
-            transaction_control<=0;transaction_program<=0;
+            transaction_control<=0; exchange_config_valid<=0;
         end else begin
+          // An enable write still checks the live configuration. The engine uses
+          // the registered check so table validation cannot delay execution.
+          exchange_config_valid <= !invalid_exchange;
           if(read && address == 8'h11 && !read_valid)empty_read<=1;
           if (write) begin
             if (address == 0) begin
@@ -64,17 +68,42 @@ module tt_um_wellitsabhinav_motif #(parameter REFERENCE=0) (
                     7: watchdog[7:0] <= write_data;
                     8: watchdog[15:8] <= write_data;
                     22: transaction_control <= write_data[4:0];
-                    default: if(address[7])transaction_program[address[6:0]*8 +: 8]<=write_data;
+                    default: ;
                 endcase
             end
           end
         end
     end
+
+    // Reset invalidates each word. Reads see zero until the first write,
+    // which fills the selected byte and clears the other seven bytes.
+    wire program_write = write && address[7] && !control[0];
+    for (genvar word_index = 0; word_index < 16; word_index = word_index + 1) begin : program_word
+        localparam [3:0] ADDRESS = word_index;
+        wire selected = program_write && address[6:3] == ADDRESS;
+        reg valid;
+        reg [63:0] contents;
+        always @(posedge clk) begin
+            if (!rst_n) valid <= 0;
+            else if (selected) valid <= 1;
+        end
+        assign transaction_program[word_index*64 +: 64] = valid ? contents : 64'd0;
+        for (genvar byte_index = 0; byte_index < 8; byte_index = byte_index + 1) begin : program_byte
+            localparam [2:0] BYTE_OFFSET = byte_index;
+            always @(posedge clk) begin
+                if (selected) begin
+                    if (address[2:0] == BYTE_OFFSET) contents[byte_index*8 +: 8] <= write_data;
+                    else if (!valid) contents[byte_index*8 +: 8] <= 0;
+                end
+            end
+        end
+    end
+
     wire active;
     wire [7:0] rx_value;
     wire [2:0] bit_count;
     wire [2:0] exchange_status;
-    wire enable = control[0] && ena && period >= 2 && !invalid_exchange;
+    wire enable = control[0] && ena && period >= 2 && exchange_config_valid;
     motif_core #(.REFERENCE(REFERENCE)) core(clk, rst_n, enable, 1'b0, uio_in, control[1], control[2], control[3],
                      control[4], control[5], control[6], pins_low[2:0], pins_low[5:3],
                      pins_high[2:0], pins_high[5:3], period, watchdog, fill, open_drain,

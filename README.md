@@ -1,122 +1,119 @@
 # MOTIF — Protocol Motif Machine
 
-MOTIF explores bounded compound operations for programmable serial I/O. Sampling,
-shifting, counting, framing, decisions and responses compose through a fixed
-sixteen-entry table. An independent pad guardian controls final output enables.
+MOTIF is a reprogrammable serial-I/O engine for Tiny Tapeout. The v4 top uses
+shared sampling, timing, shifting and framing hardware. A host can load a new
+sixteen-entry transaction program over SPI after fabrication. The top targets
+50 MHz in a 6×4 IHP SG13CMOS5L macro. [Host interface](docs/host-interface.md) ·
+[Tiny Tapeout configuration](info.yaml)
 
-The **v3 temporal architecture is qualified and frozen**. Its
-tagged WAIT responsibility measures continuous synchronized RX levels
-or elapsed delays while retaining the existing timed sampler and table format.
-Frozen qualification passed 160 tests, 55 temporal fixtures, 18 repaired 1-Wire cases and the original
-I²C/Microwire regressions pass. Matched mapped area is 210,241.9746 µm²,
-8.1623% above v2, within the fixed 10% cap. The
-[immutable freeze](experiments/temporal_qualification/frozen_v3_manifest.json)
-precedes independent unseen-workload selection. The selected LIN break/sync
-prefix passes all 34 unseen cases over 3,210,266 complete model/RTL cycles,
-without changing frozen semantics. The initial pinned physical run ended cancelled
-without a published physical archive.
-The [first diagnosed revision](https://github.com/wellitsabhinav/MOTIF-Protocol-Motif-Machine/actions/runs/38429471310)
-completed routing and generated identified GDS, but failed setup timing at the
-fixed 6×4/20 ns target. Its [unqualified physical views](docs/demo/figures/physical/attempt_2/identity.json)
-and [negative timing evidence](docs/research/v3_temporal_qualification/physical_attempt_2_diagnosis.md)
-are retained. The [final timing-mapping attempt](https://github.com/wellitsabhinav/MOTIF-Protocol-Motif-Machine/actions/runs/38470361703)
-at source `5dbf3ab` exceeded the official six-hour execution limit during detailed
-routing and published no physical archive. All three permitted attempts are used;
-the campaign stops with logical and matched-cost PASS and physical qualification
-unestablished. The [final diagnosis](docs/research/v3_temporal_qualification/physical_attempt_3_diagnosis.md)
-preserves its explicit cancellation cause and partial observations.
-See the
-[A–Z campaign report](docs/research/v3_temporal_qualification/final_report.md).
+## How MOTIF answers the Jane Street challenge
 
-The [verified final HTML package](https://github.com/wellitsabhinav/MOTIF-Protocol-Motif-Machine/actions/runs/38507387085/artifacts/11868951515)
-contains all eleven demonstrations, the rendered report and identified physical
-evidence. Extract it and open `index.html`.
-[Download verification](experiments/temporal_qualification/delivery_final.json)
-checks all 524 file hashes and local links.
+Jane Street asks for an open-source protocol emulator that can be reprogrammed
+after fabrication. Its starting workloads are UART, SPI and I²C. MOTIF exposes
+shared wire operations as compact programs. The same pins, datapath and FIFOs
+can be reconfigured between transactions. The 6×4 macro fits within the
+published 8×4 tile ceiling. [Competition brief and rules](https://blog.janestreet.com/protocol-emulator-asic-competition/#the-challenge)
 
-![Actual Yosys-derived connected core modules](docs/demo/figures/architecture/architecture.png)
+| Starter protocol | Demonstrated on the integrated top | Recovery exercised |
+| --- | --- | --- |
+| UART | 8N1 receive at 115.207 kbaud through the shared timed sampler | Discard a frame with a bad stop bit and receive the next good byte |
+| SPI | Mode-0 full-duplex target at 3.125 MHz using the shared shifters | Release MISO at deselection, discard a partial byte, and receive the next selection |
+| I²C | Programmable 7-bit target receiving a data byte at 100 and 400 kHz | NACK a wrong address, discard a partial byte at STOP, and accept the next addressed write |
 
-Run an identified wire-level demonstration and inspect the resulting waveforms:
+The transaction table also runs a bounded Microwire x16 READ, a 1-Wire
+reset/presence exchange, and a LIN break/sync receiver. Those workloads exercise
+different framing, level qualification and response timing on the uploaded
+table. The measured coverage here comprises those six protocol families.
+[Protocol fixtures and stretch goals](experiments/jane_street_benchmark/README.md) ·
+[v4 acceptance suite](research/kill_or_redesign/fec_acceptance.py)
+
+### Load a program
+
+The host disables execution, sets the pin and timing registers, writes the
+128-byte table image, and enables the engine. The Python configuration builders
+produce the little-endian table for the integrated top. For example, this
+generates the default I²C target image.
+
+```python
+from pathlib import Path
+
+from motif.protocols.i2c import target
+from motif.transaction import host_bytes
+
+Path("i2c-target.bin").write_bytes(host_bytes(target().program))
+```
+
+An entry selects an opcode, trigger, two successors and operands. The executor
+fetches and predecodes the entry, executes into working state, and commits pad
+changes and FIFO effects when the chain succeeds. The pad guardian independently
+suppresses unauthorized drive. A programmable inactivity watchdog releases a
+stalled transaction when enabled. I²C uses external pull-ups on the selected
+open-drain lines. [Entry encoding and register writes](docs/host-interface.md) ·
+[Executor RTL](src/motif_transaction.sv) · [Pad guardian RTL](src/motif_pad_guardian.sv)
+
+The separate control-ISA experiment supplies an assembler and runnable UART,
+SPI and I²C programs. Its byte-stream and program-loader boundary provides a
+smaller comparison point for the integrated host and FIFO interface.
+[Control ISA and example assembly](experiments/control_isa/README.md)
+
+## Routed benchmark and verification
+
+![Routed MOTIF benchmark showing typical power by protocol, setup and hold slack by corner, and cell and die area](docs/evidence/motif-benchmark.png)
+
+**Figure 1.** Panel A shows average power during two successful transfers per
+profile. OpenSTA uses the pin transitions in the routed VCD and the extracted
+wire resistance and capacitance at 1.20 V and 25 °C. The 50 MHz clock tree
+contributes about 2.70 mW in each profile. Panels B and D show the
+smallest setup and hold margin across paths at each process, voltage, and
+temperature corner. Positive slack meets the timing constraint. Panel C shows
+the sum of standard-cell areas and the area inside the macro boundary. All four
+protocol profiles reuse the same macro. [Timing, power, check results, and artifact hashes](docs/evidence/motif-signoff.json)
+
+![Routed SPI waveform showing a three-clock selection followed by an eight-clock selection and MISO output enable](docs/evidence/spi-recovery.png)
+
+**Figure 2.** Each panel aligns time to its own chip-select assertion and uses
+the same microsecond scale. The shaded interval shows active-low `CSₙ`. Panel A
+shows an interrupted three-clock selection. The dashed edge releases MISO, and
+the host reads an empty RX FIFO. Panel B shows a fresh eight-clock selection that
+delivers `0xC5`. The traces use zero-delay routed logic to check behavior. Figure
+1 reports the extracted timing margins. [Waveform samples and VCD hash](docs/evidence/spi-recovery.json) ·
+[Matched design comparison and recovery costs](experiments/jane_street_benchmark/README.md#matched-mapping-comparison)
+
+The Tiny Tapeout workflow builds the CMOS5L macro and runs its precheck and
+gate-level simulation. Local acceptance also checks the v4 temporal, 1-Wire,
+LIN, I²C, Microwire, sequencer, and fixed actor cases. Codex assisted with RTL
+refactoring, routing experiments, benchmark automation, and documentation.
+[Pinned build workflow](.github/workflows/gds.yml) · [Toolchain lock](flow-lock.json)
+
+The benchmarked package passed all nine Tiny Tapeout prechecks and five routed
+functional tests. The routing configuration uses a 35% antenna-repair margin
+and allows six detailed-route repair passes. The final OpenROAD check reports
+zero antenna violations. The dedicated IHP antenna check also reports zero
+violations on the packaged GDS. Routing DRC, Magic DRC and LVS report zero errors.
+[Routing configuration](src/config.json) · [Verification receipt](docs/evidence/motif-signoff.json)
 
 ```sh
 python -m pip install -e '.[test]'
-python -m pip install matplotlib==3.9.2 Pillow==11.0.0
-python -m tools.demo --protocol i2c
-python -m tools.demo --all --schematics
-```
-
-Open `build/demo/index.html`. The package generates actual RTL waveforms, ordered
-executor timelines, configurations, expected/observed results, trace excerpts
-and Yosys-derived schematics. It validates model/RTL agreement and returns a
-nonzero exit code on a failed check. Reproduction requires Icarus/VVP; schematics
-also require Yosys. Full traces and netlists remain ignored build artifacts.
-See [getting started](docs/GETTING_STARTED.md) and the
-[demonstration guide](docs/demo/README.md).
-
-The bounded profiles cover SPI mode-0 target, UART 8N1 receive, framed timed
-stream, seven-bit I²C target and Microwire 93LC46 x16 READ. V3 additionally trains
-against the previously selected 1-Wire reset/presence workload. No ROM commands,
-data slots, analog compliance or silicon results are established by that test.
-
-Reproduce the selected unseen prefix and its identified demonstrations:
-
-```sh
-python -m tools.lin_unseen
-python -m tools.lin_host_check
-python -m tools.demo --protocol unseen
-```
-
-The LIN profile uses a fixed nominal 20 kbit/s digital receive line. Its FIFO
-`0x55` token records prefix recognition; it does not implement autobaud,
-complete LIN frames or a transmitted LIN response. The
-[selection contract](experiments/temporal_qualification/unseen/selected_workload.json)
-was committed before configuration. The new CI job publishes full traces;
-the local demonstration hook is generated after those traces exist.
-
-Historical evidence stays unchanged. Frozen v2 preserves all 48 I²C cases and
-returns Microwire A55A, then passes eight of nine selected 1-Wire initialization
-cases. An interrupted short-low sequence incorrectly produces presence:
-`MOTIF_V2_UNSEEN_PROTOCOL_GENERALIZATION_PARTIAL`. The earlier BYTE_EXCHANGE
-A5FF failure also remains permanent evidence. Read the
-[v2 decomposition report](experiments/exchange_decomposition/report.md),
-[historical campaign](docs/generalization.md), and
-[v3 research records](docs/research/v3_temporal_qualification/).
-
-V2 has no routed physical qualification. Earlier CMOS5L artifacts qualify only
-their identified earlier sources. V3 physical work requires an unseen logical
-pass after its semantic freeze. That logical gate now passes. Attempt 2 supplies
-identified layout previews labeled **UNQUALIFIED**; GDS availability does not
-establish timing closure, official precheck or routed functional qualification.
-See [historical physical evidence](docs/physical.md) and
-[v3 physical reproduction](docs/v3_physical_reproduction.md).
-
-After recreating the unseen traces, package all eleven validated demonstrations
-and linked source/evidence for offline browsing:
-
-```sh
-python -m tools.v3_delivery --output build/delivery/plain_html
-```
-
-Open `build/delivery/plain_html/index.html`. The unseen CI workflow publishes
-the same identified HTML package; complete traces and physical outputs remain
-separate CI artifacts.
-
-The [verified CI HTML package](https://github.com/wellitsabhinav/MOTIF-Protocol-Motif-Machine/actions/runs/38426446635/artifacts/11829931300)
-contains all eleven passing demonstrations and linked public sources. Its
-[download verification receipt](experiments/temporal_qualification/delivery_7d3b0a9.json)
-binds the archive, manifest, file inventory and resolved HTML links.
-
-```sh
 python -m pytest -q
 python -m tools.rtl_check
-python -m tools.formal_check
+python -m research.kill_or_redesign.fec_acceptance
 ```
 
-The model and helpers live in `motif/`, synthesizable sources in `src/`, and
-wire-level/adversarial checks in `tests/`. Read
-[architecture](docs/architecture.md), [execution semantics](docs/execution-model.md),
-[host interface](docs/host-interface.md) and [verification](docs/verification.md)
-for exact contracts and limits. The dedicated SPI host loads configurations only
-while disabled; RX/TX FIFOs connect the host to the protocol engine.
+The wire-level checks require Icarus Verilog and VVP. The benchmark guide covers
+waveform generation, Yosys mapping, and figure reproduction. Full waveforms and
+physical packages are generated build artifacts. The model lives in `motif/`
+and the synthesizable top in `src/`. [Getting started](docs/GETTING_STARTED.md) ·
+[Verification notes](docs/verification.md)
 
-License: Apache-2.0. See [LICENSE](LICENSE).
+## Research history
+
+The archived v2 and v3 campaigns retain their identified results. V3 introduced
+temporal WAIT, qualified the 1-Wire reset/presence workload, and later passed
+34 independently selected LIN break/sync cases. Its physical diagnosis records
+the setup failure and six-hour routing timeout at the campaign's fixed target.
+[V2 decomposition](experiments/exchange_decomposition/report.md) ·
+[V3 freeze and campaign report](docs/research/v3_temporal_qualification/final_report.md) ·
+[V3 physical diagnosis](docs/research/v3_temporal_qualification/physical_attempt_3_diagnosis.md) ·
+[Verified HTML demonstrations](https://github.com/wellitsabhinav/MOTIF-Protocol-Motif-Machine/actions/runs/38507387085/artifacts/11868951515)
+
+MOTIF is licensed under Apache-2.0. [License](LICENSE)

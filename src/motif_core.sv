@@ -49,7 +49,7 @@ module motif_core #(parameter REFERENCE=0) (
     wire timer_bit;
     wire end_sample = timer_event == 2 || timer_event == 4 || timer_event == 5;
     wire inhibit = !enable_i || abort_i || pad_timing || release_event || (tripped && !acquire) || expire;
-    wire raw_kill = !rst_n || !enable_i || abort_i || (!two_wire_i && !frame_falling_i && pins_i[frame_pin_i] != frame_active_high_i);
+    wire raw_kill = !enable_i || abort_i || (!two_wire_i && !frame_falling_i && pins_i[frame_pin_i] != frame_active_high_i);
     wire exchange_inhibit = exchange_i && raw_kill;
     wire mismatch, composition_fault, transaction_end;
     wire clear_external = inhibit || exchange_inhibit || acquire || end_sample;
@@ -149,9 +149,13 @@ module motif_core #(parameter REFERENCE=0) (
     wire [7:0] ownership = exchange_i ? (active_o ? ((8'b1 << tx_pin_i) |
         (transmit_i && hold_clock_i ? (8'b1 << clock_pin_i) : 8'b0)) : 8'b0) :
         active_o && transmit_i && safe_output_assignment ? (8'b1 << tx_pin_i) : 8'b0;
+    wire [7:0] guarded_data, guarded_oe;
     wire [2:0] violations;
     motif_pad_guardian guardian(requested_data, requests, ownership, open_drain_i, 8'b0,
-                                raw_kill || (exchange_i && (release_work || acquire)), tripped, pad_data_o, pad_oe_o, violations);
+                                raw_kill || (exchange_i && (release_work || acquire)), tripped, guarded_data, guarded_oe, violations);
+    // State elements handle reset at the clock edge. Pads release immediately.
+    assign pad_data_o = guarded_data & {8{rst_n}};
+    assign pad_oe_o = guarded_oe & {8{rst_n}};
     reg guard_fault;
     reg mismatch_status, pad_timing_status, composition_status;
     always @(posedge clk) begin

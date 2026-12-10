@@ -1,0 +1,25 @@
+# One controller byte followed by ACK/NACK and STOP. SDA=0, SCL=1, both open-drain.
+frame:  pull
+        count 8
+        wait 0, 1
+        wait 1, 1
+        set 0, 0, 7          # START while SCL is high.
+        set 1, 0
+bits:   out 0, msb, 7
+        set 1, 1
+        wait 1, 1            # Stretch until the resolved SCL line actually rises.
+        nop 7
+        set 1, 0
+        loop bits
+        release 0, 7
+        set 1, 1
+        wait 1, 1
+        in 0, msb, 7         # A low bit means ACK. Publish it after STOP.
+        set 1, 0
+        set 0, 0, 7
+        set 1, 1
+        wait 1, 1
+        nop 7
+        set 0, 1             # STOP while SCL is high.
+        push
+        jmp frame
