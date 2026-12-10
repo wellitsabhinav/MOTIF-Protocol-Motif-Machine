@@ -6,6 +6,48 @@ sixteen-entry transaction program over SPI after fabrication. The top targets
 50 MHz in a 6×4 IHP SG13CMOS5L macro. [Host interface](docs/host-interface.md) ·
 [Tiny Tapeout configuration](info.yaml)
 
+## Verified Tiny Tapeout submission
+
+GitHub Actions built and verified the 6×4 IHP SG13CMOS5L submission from
+commit `0541ed6`. The release ZIP is the submission artifact from that run.
+[Download the verified submission ZIP](https://github.com/wellitsabhinav/MOTIF-Protocol-Motif-Machine/releases/download/motif-0541ed6-50mhz/motif-0541ed6-tt_submission.zip) ·
+[Release notes](https://github.com/wellitsabhinav/MOTIF-Protocol-Motif-Machine/releases/tag/motif-0541ed6-50mhz) ·
+[GitHub Actions run](https://github.com/wellitsabhinav/MOTIF-Protocol-Motif-Machine/actions/runs/48573955756)
+
+ZIP SHA-256 `c5d5815bd655727d8b08e9a2b5eeac817856358f86babcf5a0ecf7ff21a11b7d`
+
+### 50 MHz post-route timing
+
+The hardened top used a 20 ns clock period. Worst slack is the smallest
+margin across timing paths at each corner. Setup and hold both had zero
+violations at all three corners.
+
+| Process corner | Voltage (V) | Temperature (°C) | Worst setup slack (ns) | Worst hold slack (ns) |
+| --- | ---: | ---: | ---: | ---: |
+| Fast | 1.32 | −40 | +9.314 | +0.071 |
+| Typical | 1.20 | 25 | +8.061 | +0.235 |
+| Slow | 1.08 | 125 | +4.838 | +0.531 |
+
+### Tiny Tapeout prechecks
+
+All nine prechecks passed on the submitted GDS. [GitHub precheck report](https://github.com/wellitsabhinav/MOTIF-Protocol-Motif-Machine/actions/runs/48573955756/job/149323108354)
+
+| Precheck | Result |
+| --- | --- |
+| KLayout pin label overlapping drawing | Pass |
+| KLayout SG13CMOS5L DRC | Pass |
+| KLayout zero area | Pass |
+| KLayout Checks | Pass |
+| Pin check | Pass |
+| Boundary check | Pass |
+| Layer check | Pass |
+| Cell name check | Pass |
+| Analog pin check | Pass |
+
+OpenROAD reported zero antenna violations. Detailed-route DRC, Magic DRC,
+and LVS reported zero errors. All five routed gate-level tests passed.
+[GitHub gate-level test results](https://github.com/wellitsabhinav/MOTIF-Protocol-Motif-Machine/actions/runs/48573955756/job/149323108106)
+
 ## How MOTIF answers the Jane Street challenge
 
 Jane Street asks for an open-source protocol emulator that can be reprogrammed
@@ -85,7 +127,7 @@ LIN, I²C, Microwire, sequencer, and fixed actor cases. Codex assisted with RTL
 refactoring, routing experiments, benchmark automation, and documentation.
 [Pinned build workflow](.github/workflows/gds.yml) · [Toolchain lock](flow-lock.json)
 
-The benchmarked package passed all nine Tiny Tapeout prechecks and five routed
+The local benchmark package passed all nine Tiny Tapeout prechecks and five routed
 functional tests. The routing configuration uses a 35% antenna-repair margin
 and allows six detailed-route repair passes. The final OpenROAD check reports
 zero antenna violations. The dedicated IHP antenna check also reports zero
