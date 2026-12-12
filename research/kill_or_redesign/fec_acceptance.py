@@ -12,7 +12,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from motif import Config
-from motif.transaction import CHAIN, CONTINUE, DECIDE, FALLING, HALT, RESPOND, RISING, RX, Entry, configuration, program
+from motif.transaction import (
+    CHAIN, CONTINUE, DECIDE, FALLING, HALT, RESPOND, RISING, RX, Entry, configuration, delay_wait, program,
+)
 from tools import generalization, lin_unseen, temporal_campaign, temporal_vectors
 from tools.v3_inventory import expected_repair_names, expected_temporal_names
 from tools.v3_trace import bench
@@ -285,16 +287,39 @@ def sequencer(directory):
     report.append({"name": name, **receipt, "stale_packet": stale,
                    "passed": not stale and rows[-1]["rx_fifo_count"] == 1 and rows[-1]["oe"] == 8})
 
+    name = "timer_sample_during_temporal_wait"
+    entries = [delay_wait(2, next=1, chain=True), Entry(RESPOND, next=2), Entry(HALT, flags=2)]
+    cfg = Config(sample="timer", period=2, transmit=False, program=program(entries))
+    pins = [255] * 8 + [254] * 16 + [255] * 8
+    actions = [[value, 0, 0, 0, 0, 0, 1] for value in pins]
+    rows, receipt = replay(directory / name, cfg, actions, signals={
+        **PUBLIC, **PIPELINE, "pc": "core.exchange.pc_o", "timer_event": "core.timer_event",
+    })
+    # Acquisition at 10 seeds the delay. Capture at 12 coincides with the
+    # sampler registering its first pulse, visible to E on the next edge.
+    collision = rows[12]
+    collision_seen = collision["busy"] == 1 and collision["pc"] == 0 and collision["timer_event"] == 3
+    check = temporal_vectors.verify_expected(rows, {"marker_intervals": [[15, 24]], "marker_pin": 3})
+    fault = any(row["exchange_status"] & 4 for row in rows)
+    report.append({"name": name, **receipt, **check, "timer_collision_cycle": 12 if collision_seen else None,
+                   "composition_fault": fault,
+                   "passed": collision_seen and check["passed"] and not fault and not any(row["queued"] for row in rows)})
+
     name = "arrival_during_commit"
     entries = [rx, Entry(DECIDE, next=2, flags=1 | 2 | CHAIN), Entry(CONTINUE, next=3, flags=CHAIN),
                Entry(CONTINUE, next=4, flags=CHAIN), Entry(RX, FALLING, next=5, argument=1, flags=CHAIN),
                Entry(DECIDE, next=6, flags=1 | 2), Entry(HALT, flags=2)]
     cfg = Config(program=program(entries), frame_active_high=True)
     actions = [[pins, 0, 0, 0, 0, 0, 1] for pins in [252] * 8 + [253] * 16 + [255] * 5 + [249] * 16]
-    rows, receipt = replay(directory / name, cfg, actions, signals={**PUBLIC, **PIPELINE})
+    rows, receipt = replay(directory / name, cfg, actions, signals={
+        **PUBLIC, **PIPELINE, "second_rx": I2C_SIGNALS["second_rx"],
+    })
     queue_cycles = [i for i, row in enumerate(rows) if row["queued"]]
-    report.append({"name": name, **receipt, "queue_cycles": queue_cycles, "final_rx_count": rows[-1]["rx_fifo_count"],
-                   "passed": queue_cycles == [31] and rows[-1]["rx_fifo_count"] == 2 and not rows[-1]["exchange_status"]})
+    final = rows[-1]
+    received = [final["rx_head"], final["second_rx"]][:final["rx_fifo_count"]]
+    report.append({"name": name, **receipt, "queue_cycles": queue_cycles, "final_rx_count": final["rx_fifo_count"],
+                   "received": received,
+                   "passed": queue_cycles == [31] and received == [1, 0] and not final["exchange_status"]})
 
     name = "queue_overflow_preserves_earlier_packet"
     entries[0] = Entry(RX, FALLING, next=1, argument=1, flags=CHAIN)

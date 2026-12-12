@@ -1,4 +1,7 @@
-# Execution model
+# Target engine execution model
+
+This page describes the Python target model and earlier table semantics. The
+[architecture guide](architecture.md) describes the current chip executors.
 
 `Engine.step(pins, reset=False, abort=False)` advances one core cycle. A two-stage
 frontend advances its registers while actors consume the old second-stage level

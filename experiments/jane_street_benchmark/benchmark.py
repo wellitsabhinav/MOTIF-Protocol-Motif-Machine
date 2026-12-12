@@ -11,7 +11,7 @@ import shutil
 import subprocess
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from experiments.control_isa.assembler import OPCODES, assemble, hex_image
+from motif.assembler import OPCODES, assemble, hex_image
 from motif.protocols import i2c
 from research.kill_or_redesign.tournament import buffer_netlist
 from tools.synthesis import executable_identity, file_hash, yosys_path
@@ -30,8 +30,7 @@ PERIOD_PS = 20_000
 PROFILES = ("uart", "spi", "i2c_100k", "i2c_400k")
 TOP = {"isa": "motif_control_isa", "integrated": "tt_um_wellitsabhinav_motif"}
 SOURCES = {
-    "isa": [ROOT / f"src/motif_{name}.sv" for name in ("event_frontend", "pad_guardian")]
-    + [ISA / "motif_control_isa.sv"],
+    "isa": [ROOT / f"src/motif_{name}.sv" for name in ("event_frontend", "pad_guardian", "watchdog", "control_isa")],
     "integrated": sorted((ROOT / "src").glob("*.sv")),
 }
 BENCH = {
@@ -99,16 +98,16 @@ def firmware(kind, profile, directory):
         return None
     examples = {"uart": "uart_tx", "spi": "spi_mode0"}
     if profile in examples:
-        source = (ISA / "examples" / f"{examples[profile]}.isa").read_text(encoding="ascii")
+        source = (ROOT / "examples" / f"{examples[profile]}.isa").read_text(encoding="ascii")
     else:
         phases = (250, 250) if profile == "i2c_100k" else (70, 55)
         source = retimed_i2c(*phases)
-    program = assemble(source)
+    words = assemble(source).words
     source_path = directory / f"{profile}.isa"
     source_path.write_text(source, encoding="ascii", newline="\n")
-    (directory / f"{profile}.hex").write_text(hex_image(program), encoding="ascii", newline="\n")
-    histogram = Counter(word >> 20 for word in program if word)
-    return {"words": sum(histogram.values()), "bits": 24 * sum(histogram.values()),
+    (directory / f"{profile}.hex").write_text(hex_image(words), encoding="ascii", newline="\n")
+    histogram = Counter((word >> 20) & 15 for word in words if word)
+    return {"words": sum(histogram.values()), "bits": 25 * sum(histogram.values()),
             "static_opcodes": {opcode: histogram[value] for opcode, value in OPCODES.items() if histogram[value]},
             "source_sha256": file_hash(source_path)}
 

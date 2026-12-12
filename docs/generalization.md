@@ -3,8 +3,8 @@
 This page records the **historical legacy campaign**. Its BYTE_EXCHANGE negative
 result is permanent. The subsequent, separately preregistered
 [v2 decomposition campaign](../experiments/exchange_decomposition/report.md)
-confirms I²C/Microwire reuse, then stops with an unseen duration-qualification
-counterexample. Current v2 physical qualification was not reached.
+confirmed I²C/Microwire reuse, then stopped at an unseen duration-qualification
+counterexample before physical implementation. [Current design status](status.md)
 
 This campaign tests whether serial behavior composes through the existing
 hardware vocabulary. It does not optimize area, timing, allocation or benchmark

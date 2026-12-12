@@ -1,31 +1,27 @@
-# Protocol support
+# Demonstrated protocols
 
-| Configuration | Model | RTL | Evidence |
-|---|---|---|---|
-| SPI target, mode 0, eight-bit MSB-first | yes | yes | Boundary/random model tests, cycle comparison and host-loaded RTL |
-| UART receive, 8N1 | yes | yes | Model tests, bad stop/recovery, cycle comparison and host-loaded RTL |
-| Externally framed timed byte stream | yes | yes | Configuration-only composition on unchanged shared RTL |
-| I²C target, seven-bit RX/TX | yes | yes | V2: 48 cases, 88,287 cycles, legacy visible equivalence and runtime host testing |
-| Microwire 93LC46 x16 READ at address zero | yes | yes | V2: unchanged A55A oracle, dummy zero, continuous output, active-high CS, controller-only clock |
-| 1-Wire reset/presence initialization | partial | partial | Frozen v2: eight of nine cases; interrupted short lows cause false presence |
+Examples use the same Tiny Tapeout top and are selected over the host SPI port.
+Rates assume a 50 MHz core clock and describe the digital test schedules.
 
-No other SPI modes, UART transmitter, analog electrical compliance or fabricated
-silicon results are claimed.
+| Protocol | Sequencer program | Target engine |
+| --- | --- | --- |
+| UART | [8N1 TX](../examples/uart_tx.isa), 434 clocks/bit on `uio[0]`. Queue bytes to transmit | 8N1 RX on `uio[2]`, with stop-bit validation and recovery |
+| SPI | [Mode-0 controller](../examples/spi_mode0.isa), 3.125 MHz. `uio[0:3]` are MOSI, SCK, MISO and CS respectively. Queue one TX byte per received byte | Mode-0 full-duplex target. Default `uio[0:3]` are CS, SCK, MOSI and MISO |
+| I²C | [Seven-bit write controller](../examples/i2c_write.isa), standard-mode timings with SDA/SCL on `uio[0:1]`. Queue the write address byte and one payload byte. Each ninth bit is returned as ACK = 0 or NACK = 1 | Seven-bit target with programmable address, ACK/NACK, repeated START and stretching. Default SCL/SDA on `uio[1:2]` |
+| JTAG | [Single-TAP IDCODE read](../examples/jtag_idcode.isa). TMS, TCK and TDI on `uo[2:4]`, TDO on `ui[7]`. Four returned bytes, least significant first | |
+| Microwire | | Bounded 93LC46 x16 READ at address zero, including dummy zero and two queued bytes |
+| 1-Wire | | Reset/presence response and silence after interrupted short pulses |
+| LIN | | Digital break/sync at 20 kbit/s, returning a token |
+| Externally framed stream | | Timed byte receive after a frame edge |
 
-Historical versions of the first three configurations pass routed simulation,
-50 MHz STA, DRC/LVS and official precheck. The earlier BYTE_EXCHANGE circuit
-also physically qualifies I²C, then fails Microwire with A5FF. Those results do
-not qualify v2. The repaired circuit has synthesis evidence; its unseen failure
-stops the physical gate. See [historical results](generalization.md) and the
-[v2 report](../experiments/exchange_decomposition/report.md).
+The I²C firmware stops after one write and follows an address NACK directly to
+STOP. Queue a payload after the address ACK if you need to avoid retaining an
+unused payload in the TX FIFO after NACK. The program can hold SCL low awaiting
+that byte. The tested scope is a single controller and one addressed write.
+The JTAG program assumes reset selects the target's 32-bit IDCODE register.
 
-Microwire scope is one preloaded bounded READ; EEPROM storage/programming and
-analog compliance are excluded. The unseen subset excludes ROM commands,
-search, temperature data and complete 1-Wire transactions. Its malformed-input
-silence contract was committed before implementation; unspecified DS18B20 silicon
-behavior is not inferred. It is excluded from validated-user counts.
-
-I²C excludes ten-bit addressing, general call, controller operation and
-multi-controller arbitration. A 100 kHz schedule at a nominal 50 MHz core is
-tested, together with faster normalized cycle schedules. These tests do not
-establish analog electrical compliance or silicon maximum frequency.
+1-Wire covers initialization only. LIN coverage ends at the sync byte.
+Microwire uses a preloaded response to one command. The examples run with
+digital peer models. Board operation requires appropriate voltage levels,
+pull-ups for open-drain buses, and any protocol-specific transceiver.
+[Verification scope](verification.md) · [Earlier experiments](appendix.md)

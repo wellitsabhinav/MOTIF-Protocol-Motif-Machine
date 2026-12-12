@@ -1,11 +1,75 @@
-# Historical CMOS5L subset qualification
+# Physical qualification
 
-Current v2 has synthesis evidence only: 12,546 typical-library cells,
-1,385 sequential cells and 194,376.3318 µm². Its unseen logical gate failed,
-so no v2 placement, STA, routing, DRC, LVS, official precheck or routed-netlist
-host tests were run. The measurements below and the expanded historical I²C
-run apply to their recorded sources, not the decomposed circuit. See the
-[v2 report](../experiments/exchange_decomposition/report.md).
+## V4 routed signoff
+
+The v4 Tiny Tapeout package passed routed signoff at 50 MHz (20 ns) in a
+6×4 IHP SG13CMOS5L tile on 2026-12-10. Detailed-route and Magic DRC, LVS,
+and both the OpenROAD and IHP antenna checks reported zero violations. All nine
+Tiny Tapeout prechecks and all five routed functional tests passed.
+[Signoff receipt](evidence/motif-signoff.json)
+
+| STA corner | Worst setup slack (ns) | Worst hold slack (ns) |
+|---|---:|---:|
+| Fast, 1.32 V, −40 °C | +9.314 | +0.071 |
+| Typical, 1.20 V, 25 °C | +8.061 | +0.235 |
+| Slow, 1.08 V, 125 °C | +4.838 | +0.531 |
+
+The smallest passing margin is **+0.071 ns** (71 ps) for fast-corner hold.
+Slow-corner setup improved from −26.75 ns on frozen v3 attempt 2 to +4.84 ns
+on v4. [V3 slow-corner timing](../research/kill_or_redesign/evidence/post_nom_slow_1p08V_125C_paths.json) ·
+[V4 all-corner timing](evidence/motif-signoff.json)
+
+### Cell area
+
+Under matched synthesis, the repaired fetch/execute/commit design mapped to
+164,183.9220 µm² of standard cells, 21.91% below frozen v3's 210,241.9746 µm².
+Both figures were measured before physical implementation.
+[Matched synthesis receipt](../research/kill_or_redesign/evidence/fec_acceptance.json)
+
+At 263,943 µm², the final routed v4 standard-cell area exceeds v3's synthesis
+figure. The routed measurement includes clock buffers and cells added for timing
+and antenna repair. The 21.91% reduction compares the two designs at synthesis.
+[Routed cell area](evidence/motif-signoff.json)
+
+### Signoff source
+
+The package records the local build snapshot
+`452e87e414a124ccacc382a9943bb3e370d1fdde` as `snapshot_commit`. That Git object
+is absent from this branch's history. The repository revision
+`0541ed6d56582a3ecb4803225a10feec0c82b37a` contains byte-for-byte matches for all
+16 entries in the receipt's `source_sha256` map, including the RTL, routing
+configuration, tile definition and toolchain lock. The receipt also records the
+SHA-256 of the packaged GDS, LEF, netlist and submission ZIP.
+[Source and package hashes](evidence/motif-signoff.json)
+
+From the repository root, compare the committed Git blobs with the receipt to
+verify the source match.
+
+```python
+import hashlib
+import json
+import subprocess
+from pathlib import Path
+
+revision = "0541ed6d56582a3ecb4803225a10feec0c82b37a"
+receipt = json.loads(Path("docs/evidence/motif-signoff.json").read_text(encoding="utf-8"))
+for path, expected in receipt["source_sha256"].items():
+    blob = subprocess.check_output(["git", "cat-file", "blob", f"{revision}:{path}"])
+    if hashlib.sha256(blob).hexdigest() != expected:
+        raise SystemExit(f"SHA-256 mismatch for {path}")
+print(f"Verified all {len(receipt['source_sha256'])} source files at {revision}")
+```
+
+## Historical qualification
+
+### Frozen v2 decomposition
+
+The v2 synthesis result was 12,546 typical-library cells, including
+1,385 sequential cells, with 194,376.3318 µm² of mapped cell area. The unseen
+logical gate failed, so the campaign stopped before placement and routing.
+[V2 report](../experiments/exchange_decomposition/report.md)
+
+### SPI/UART/timed-stream subset
 
 This page preserves the original SPI/UART/timed-stream measurements. The
 [expanded I²C qualification](generalization.md) has separate measurements and

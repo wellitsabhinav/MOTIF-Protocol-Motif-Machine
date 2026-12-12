@@ -1,4 +1,9 @@
-# Host interface
+# Target engine host interface
+
+For the current board pinout, sequencer loader and complete v5 register map,
+see [MOTIF architecture and instruction set](architecture.md). This page
+details the target table format and host sequences. Select target mode by
+writing zero to register `0x17` while disabled.
 
 The dedicated host SPI port uses mode 0 and MSB-first 24-bit frames: command,
 address, and data/dummy byte. Command 2 writes; command 1 reads. Read data appears
@@ -24,7 +29,7 @@ Use at least eight core cycles per host half-phase in this initial qualification
 | 18 | Status: bit 0 guard/config rejection, 1 empty RX read, 2 TX overflow, 3 RX overflow, 4 fill underflow, 5 framing error, 6 timeout, 7 reference issue collision |
 | 19 | RX count in bits 2:0, TX count in bits 5:3, active frame in bit 6 |
 | 20 | Transaction diagnostics: bit 0 resolved first-bit mismatch, 1 own pad timing fault, 2 composition fault; sticky until reset |
-| 21 | Interface version, currently 4 |
+| 21 | Interface version, 5 for the two-engine top |
 | 22 | Transaction control: bit 0 table enable, 1 clock-level-qualified data framing, 2 active-high frame polarity, 3 hold-clock permission, 4 own-pad timing validation |
 | 128–255 | Sixteen 64-bit action entries, eight little-endian bytes per entry |
 

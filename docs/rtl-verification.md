@@ -1,6 +1,6 @@
 # RTL verification and comparison
 
-Current v2 qualification preserves the subset regressions described here.
+The historical v2 qualification preserved the subset regressions described here.
 It additionally passes all 48 I²C cases and the bounded Microwire A55A workload,
 with three runtime host tests. After freeze, the independent 1-Wire initialization
 oracle fails interrupted short pulses despite exact model/RTL agreement on all

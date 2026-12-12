@@ -1,5 +1,13 @@
 MOTIF_REDESIGN
 
+## 2026-12-10 — V4 passed routed signoff
+
+- V4 met timing at 50 MHz in a 6×4 Tiny Tapeout tile. Slow-corner setup slack improved from −26.75 ns in v3 attempt 2 to +4.84 ns in v4. [V3 timing](evidence/post_nom_slow_1p08V_125C_paths.json) · [V4 signoff](../../docs/physical.md#v4-routed-signoff)
+- V3 had to finish four dependent table lookups and their actions in one clock cycle. Timing failed before routing with ideal wiring and limited fanout, even with the temporal feature removed. [Root cause](#2-root-cause) · [Controls](#4-hypotheses-falsified)
+- V4 spreads the work across fetch, execute and commit stages. The repaired design passed LIN 34/34, temporal 55/55, 1-Wire 18/18 and I²C 48/48. [Acceptance receipt](evidence/fec_acceptance.json)
+- All nine Tiny Tapeout prechecks passed, with zero DRC, LVS or antenna violations. The smallest passing timing margin was +0.071 ns for fast-corner hold. [Signoff receipt](../../docs/evidence/motif-signoff.json)
+- The repaired design cut mapped cell area by 21.91%. The final routed layout used 263,943 µm² of standard cells, including clock-tree and repair cells. [Area measurements](../../docs/physical.md#cell-area)
+
 ## 1. Executive decision
 
 Replace MOTIF's direct four-action table-to-side-effect execution with registered
@@ -25,10 +33,9 @@ deferred FIFO/pad commit and a continuously clocked temporal observer; it is not
 the measured P2 cut shipped unchanged. Its allocated additional state is 160
 bits, with no new configuration bits.
 
-The study ends here. No new physical job was justified by a fully correct probe;
-MOTIF remains physically unqualified. Redesign is a recommendation supported by
-a measured kernel and an explicit implementation contract, not a claim of ASIC
-closure or completed production RTL.
+At the end of the original study, frozen v3 still lacked physical qualification.
+The study recommended a redesign based on a measured kernel and an implementation
+contract. The integrated F/E/C design and routed signoff followed that decision.
 
 ## 2. Root cause
 
@@ -76,7 +83,7 @@ H2/H3 are strongly supported by P2's timing and localized transaction-area
 reduction. H7, that generic programmability necessarily costs too much, is not
 supported: P2 keeps the vocabulary/table and is smaller. [Full dispositions](hypotheses.md).
 
-## 5. Current architecture assessment
+## 5. Frozen v3 architecture assessment
 
 The fixed programmable responsibilities have demonstrated bounded logical
 generalization. The implementation's single-cycle chaining/control arrangement
@@ -104,12 +111,13 @@ incomplete measurements. No combinations were run.
 | p3 | unavailable | unavailable | unavailable | unavailable | unavailable | unavailable | mapping timeout | 9 | FIFO +1 cycle |
 | p4 | unavailable | unavailable | unavailable | unavailable | unavailable | unavailable | mapping timeout | 0 | 0; exact relation proved |
 
-Area is raw matched mapping, before fixed buffers. Timing is slow PVT, the worst
-**constrained setup** path after the common fixed tree. Its data delay excludes
-the 4 ns external input budget; a register-launched path can have a longer data
-delay but better slack. No waived input/configuration/reset path is used.
-Graph-wide depth/mux maxima differ from depth on the worst timed path.
-P3/P4's timeouts are missing measurements, not evidence of bad timing.
+Area comes from matched synthesis before buffers were added. Each timing result
+uses the setup path with the least slack at the slow corner, after applying the
+same fanout-eight buffering rule. The reported data delay excludes the 4 ns
+external input budget. A path that starts at a register can take longer and still
+have more slack. The checks include input, configuration and reset paths. The
+logic-depth and mux maxima cover the whole design. P3 and P4 timed out during
+synthesis, before timing could be measured.
 
 ## 7. Physical plausibility
 

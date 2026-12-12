@@ -1,4 +1,4 @@
-# Mode-0 controller. MOSI=0, SCK=1, MISO=2, CS_n=3. Eight clocks per half-period.
+# Mode-0 controller on uio pins. MOSI=0, SCK=1, MISO=2, CS_n=3. Eight clocks per half-period.
         set 3, 1
         set 1, 0
 frame:  pull

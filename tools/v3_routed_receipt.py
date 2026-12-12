@@ -6,9 +6,16 @@ from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
 
-from tools.host_check import expected_test_names
 from tools.v3_inventory import verify, sha, MANIFEST
 from tools.v3_physical import preflight
+
+V3_HOST_TESTS = frozenset({
+    "runtime_i2c_qualification",
+    "runtime_microwire_qualification",
+    "runtime_one_wire_training",
+    "runtime_protocol_configurations",
+    "runtime_temporal_validation",
+})
 
 
 def read_receipt(directory):
@@ -43,7 +50,7 @@ def read_receipt(directory):
     if hashlib.sha256((directory / "compiled_netlist.v").read_bytes()).hexdigest() != identity["sha256_raw"]:
         raise ValueError("The netlist actually compiled differs from the identified downloaded netlist")
     inventory = []
-    for filename, expected in (("original_results.xml", expected_test_names()),
+    for filename, expected in (("original_results.xml", V3_HOST_TESTS),
                                ("lin_results.xml", {"runtime_lin_unseen"})):
         tests = ET.parse(directory / filename).getroot().findall(".//testcase")
         if len(tests) != len(expected) or {test.get("name") for test in tests} != expected:

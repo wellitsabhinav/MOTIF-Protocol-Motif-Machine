@@ -6,11 +6,10 @@ import math
 import re
 from pathlib import Path
 
-from tools.host_check import expected_test_names
 from tools.v3_inventory import verify, sha, MANIFEST
 from tools.v3_physical import preflight, correspondence_data
 from tools.v3_physical_metrics import EXPECTED_CORNERS, summarize
-from tools.v3_routed_receipt import read_receipt
+from tools.v3_routed_receipt import V3_HOST_TESTS, read_receipt
 
 
 def decision(metrics, correspondence, routed):
@@ -46,7 +45,7 @@ def decision(metrics, correspondence, routed):
                     "Invalid/nonzero reported antenna violations: " + name)
     require(correspondence.get("source_sha") == metrics.get("source_sha") and correspondence.get("all_protected_source_bytes_equal") is True,
             "Exact protected-source correspondence is missing")
-    required = expected_test_names() | {"runtime_lin_unseen"}
+    required = V3_HOST_TESTS | {"runtime_lin_unseen"}
     tests = routed.get("tests", [])
     require(routed.get("passed") is True and len(tests) == len(required)
             and {test.get("name") for test in tests} == required and all(test.get("passed") is True for test in tests),

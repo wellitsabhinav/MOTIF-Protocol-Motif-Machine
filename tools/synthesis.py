@@ -21,11 +21,11 @@ def executable_identity(command):
 
 
 def configuration_widths(source_root=Path(".")):
-    """Count allocated host configuration declarations, excluding diagnostics/glue."""
+    """Count host configuration widths, including a banked table's packed view."""
     text = (Path(source_root) / "src/tt_um_wellitsabhinav_motif.sv").read_text()
     names = {"control", "pins_low", "pins_high", "period", "watchdog", "fill", "open_drain", "transaction_control", "transaction_program"}
     widths = {}
-    for match in re.finditer(r"\breg\s*(?:\[(\d+):(\d+)\]\s*)?([^;]+);", text):
+    for match in re.finditer(r"^[ \t]*(?:reg|wire)\s+(?:\[(\d+):(\d+)\]\s*)?([^;]+);", text, re.MULTILINE):
         width = abs(int(match[1]) - int(match[2])) + 1 if match[1] else 1
         for declaration in match[3].split(","):
             name = declaration.strip().split("=", 1)[0].strip()
@@ -35,6 +35,8 @@ def configuration_widths(source_root=Path(".")):
         return {"historical_configuration": 78}
     if widths.keys() != names:
         raise ValueError("Unaccounted host configuration declarations")
+    if (Path(source_root) / "src/motif_sequencer_host.sv").is_file():
+        widths.update(sequencer_mode=1, sequencer_ownership=15, sequencer_program=32 * 25)
     return widths
 
 

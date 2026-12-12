@@ -1,4 +1,4 @@
-# 8N1 TX on pin 0, 434 core clocks per bit (about 115200 baud at 50 MHz).
+# 8N1 TX on uio[0], 434 core clocks per bit (about 115200 baud at 50 MHz).
         set 0, 1
 frame:  pull
         count 8

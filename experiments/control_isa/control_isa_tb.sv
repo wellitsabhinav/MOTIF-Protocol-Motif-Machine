@@ -12,11 +12,12 @@ module control_isa_tb;
     reg i2c_bus;
     reg [1:0] peer_low;
     wire [7:0] pad_data, pad_oe;
+    wire [6:0] unused_data, unused_oe;
     wire [1:0] bus_lines = ~(peer_low | (pad_oe[1:0] & ~pad_data[1:0]));
     wire [7:0] pins = i2c_bus ? {external_pins[7:2], bus_lines} : external_pins;
     reg program_write = 0;
     reg [4:0] program_address;
-    reg [23:0] program_word, image [0:31];
+    reg [24:0] program_word, image [0:31];
     reg tx_valid = 0, rx_ready = 0;
     reg [7:0] tx_data;
     wire tx_ready, rx_valid, halted, fault;
@@ -24,12 +25,14 @@ module control_isa_tb;
     wire [4:0] pc;
 
     motif_control_isa dut (
-        .clk(clk), .rst_n(rst_n), .enable_i(enable), .abort_i(abort_run), .pins_i(pins),
-        .ownership_i(ownership), .open_drain_i(open_drain), .program_write_i(program_write),
+        .clk(clk), .rst_n(rst_n), .enable_i(enable), .abort_i(abort_run), .pins_i({5'b0, pins}),
+        .ownership_i({7'b0, ownership}), .open_drain_i(open_drain), .watchdog_i(16'b0), .program_write_i(program_write),
         .program_address_i(program_address), .program_word_i(program_word),
+        .inspect_address_i(5'b0), .inspect_word_o(),
         .tx_valid_i(tx_valid), .tx_data_i(tx_data), .tx_ready_o(tx_ready),
         .rx_ready_i(rx_ready), .rx_valid_o(rx_valid), .rx_data_o(rx_data),
-        .pad_data_o(pad_data), .pad_oe_o(pad_oe), .pc_o(pc), .halted_o(halted), .fault_o(fault)
+        .pad_data_o({unused_data, pad_data}), .pad_oe_o({unused_oe, pad_oe}),
+        .pc_o(pc), .halted_o(halted), .fault_o(fault), .timeout_o()
     );
 
     task automatic tick;
@@ -58,7 +61,7 @@ module control_isa_tb;
         tick();
     endtask
 
-    task automatic write_word(input [4:0] address, input [23:0] word);
+    task automatic write_word(input [4:0] address, input [24:0] word);
         @(negedge clk);
         program_address = address;
         program_word = word;
@@ -113,7 +116,7 @@ module control_isa_tb;
         write_word(0, 24'h580003); // WAIT 0,1,3
         write_word(1, 24'h190003); // SET 1,1,3
         write_word(2, 24'h980024); // JMP 4 if pin 0 is high
-        write_word(3, 24'hc00000); // Fault if the branch falls through
+        write_word(3, 24'he00000); // Fault if the branch falls through
         write_word(4, 24'h210000); // RELEASE 1
         write_word(5, 24'h900023); // JMP 3 if pin 0 is low
         start_engine();
@@ -277,7 +280,8 @@ module control_isa_tb;
         check_control();
         check_fault(24'h190000); // Unauthorized output pin
         check_fault(24'h580000); // Invalid zero-count WAIT
-        check_fault(24'hc00000); // Reserved opcode
+        check_fault(24'he00000); // Reserved opcode
+        check_fault(24'hd00000); // RET without an outstanding call
         check_abort();
         $display("PASS instruction timing, pin permission, illegal words and abort");
 

@@ -1,4 +1,5 @@
     reg [63:0] profile;
+    reg [7:0] profile_byte;
     reg [7:0] i2c_image[0:127];
     integer low_cycles, high_cycles;
 
@@ -83,7 +84,8 @@
     initial begin
         if (!$value$plusargs("profile=%s", profile)) $fatal(1, "Missing profile");
         tick(4); rst_n = 1; tick(8);
-        expect_host(8'h15, 4);
+        host_read(8'h15, profile_byte);
+        if (profile_byte !== 4 && profile_byte !== 5) $fatal(1, "Unexpected host interface version");
         case (profile)
             "uart": begin
                 host_write(1, 10); host_write(0, 8'h77);

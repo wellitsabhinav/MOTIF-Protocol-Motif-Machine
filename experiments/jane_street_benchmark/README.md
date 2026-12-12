@@ -1,10 +1,10 @@
-# Motif protocol benchmark
+# MOTIF v4 protocol benchmark
 
 The benchmark covers Jane Street’s three starting protocols at a 50 MHz core clock. It exercises the standalone control ISA and the integrated Fetch/Execute/Commit (F/E/C) Tiny Tapeout top. The ISA boundary has a parallel loader and ready/valid byte ports. The integrated boundary includes host SPI, two four-byte FIFOs and the 16-entry transaction table. Both were mapped flat using the same CMOS5L Liberty and Yosys/ABC recipe. [Jane Street competition brief](https://blog.janestreet.com/protocol-emulator-asic-competition/)
 
 ## Routed Tiny Tapeout top
 
-The [current routed benchmark](../../README.md#routed-benchmark-and-verification)
+The [v4 routed benchmark](../../docs/physical.md#v4-routed-signoff)
 uses the routed standard-cell netlist, extracted interconnect and clock tree.
 Each wire profile checks its own stimulus and matches RTL wire cadence. OpenSTA
 estimates nominal-window power at 1.20 V and 25 °C from the routed VCD pin
@@ -81,7 +81,7 @@ The estimates use nominal-window pin activity and duty cycles from zero-delay si
 | Standalone control ISA | 3,011 | 923 | 77,276.43 µm² | 84,272.76 µm² |
 | Integrated F/E/C top | 9,309 | 1,540 | 158,462.02 µm² | 183,123.35 µm² |
 
-Switching profiles reuses each design’s hardware area. The ISA stores 768 instruction bits and 32 validity bits. The integrated top allocates 1,096 host configuration bits including its 1,024-bit transaction table. The standalone ISA occupies 51.2% less mapped cell area, with a smaller hardware boundary and different roles. Jane Street allows up to 8×4 Tiny Tapeout tiles. `info.yaml` still configures this repository for 6×4 tiles. [Jane Street competition area rules](https://blog.janestreet.com/protocol-emulator-asic-competition/#the-rules)
+Switching profiles reuses each design’s hardware area. The ISA stores 768 instruction bits and 32 validity bits. The integrated v4 top allocates 1,096 host configuration bits including its 1,024-bit transaction table. The standalone ISA occupies 51.2% less mapped cell area, with a smaller hardware boundary and different roles. The routed v4 package used 6×4 tiles. [Current design status](../../docs/status.md)
 
 ## Rogue state and recovery
 
@@ -109,7 +109,7 @@ All eight design/profile pairs pass the self-checking benches at RTL and mapped 
 
 ## Reproduce
 
-Run from the repository root with Python 3.12, Icarus/VVP, Yosys/ABC, and OpenSTA 2.0.17. Stage the typical and slow pinned CMOS5L Liberty files under `build/pdk`, as named in `benchmark.py`. The I²C controller fixture retimes the example to the blog’s suggested frequencies and adds one instruction to equalize the first data-clock period. The integrated target programs through its normal host SPI port.
+Run at revision `0541ed6d56582a3ecb4803225a10feec0c82b37a` with Python 3.12, Icarus/VVP, Yosys/ABC, and OpenSTA 2.0.17. Stage the typical and slow pinned CMOS5L Liberty files under `build/pdk`, as named in `benchmark.py`. The I²C controller fixture retimes the example to the blog’s suggested frequencies and adds one instruction to equalize the first data-clock period. The integrated target programs through its normal host SPI port.
 
 ```sh
 python -m experiments.jane_street_benchmark.benchmark map

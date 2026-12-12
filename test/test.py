@@ -3,12 +3,13 @@ from cocotb.triggers import Timer
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from motif.assembler import assemble, spi_image, target_spi_image
 from motif.protocols.i2c import target
 from motif.transaction import (host_bytes, Entry, RX, RISING, WAIT, HALT, program,
                                temporal_wait, TEMPORAL, INTERRUPT_BRANCH)
 from tools.exchange_decomposition import microwire_config
 
-HOST_INTERFACE_VERSION = 4
+HOST_INTERFACE_VERSION = 5
 
 
 async def load_table(driver, words, start=0, end=128):
@@ -102,11 +103,10 @@ class Driver:
         self.on_tick = None
 
     async def tick(self, count=8):
-        self.dut.ui_in.value = self.ui
-        self.dut.uio_in.value = self.pins
         for _ in range(count):
             if self.on_tick:
                 self.on_tick(self)
+            self.dut.ui_in.value = self.ui
             self.dut.uio_in.value = self.pins
             self.dut.clk.value = 0
             await Timer(10, unit="ns")
@@ -318,16 +318,13 @@ async def runtime_i2c_qualification(dut):
     assert await driver.transaction(1, 21) == HOST_INTERFACE_VERSION
     assert await driver.transaction(1, 9) == 0
     assert await driver.transaction(1, 10) == 0
-    await load_table(driver,target().program)
+    await send_spi_image(driver, target_spi_image(target()))
     # Invalid hold ownership cannot enable the generic transaction path.
-    await driver.transaction(2, 22, 27)
+    await driver.transaction(2, 6, 0)
     await driver.transaction(2, 0, 9)
     assert await driver.transaction(1, 0) == 8
     assert await driver.transaction(1, 18) & 1
-    await driver.transaction(2, 2, 18)
     await driver.transaction(2, 6, 6)
-    await driver.transaction(2, 3, 63)
-    await driver.transaction(2, 4, 0)
     invalid_first=Entry(RX,RISING,1,argument=0).encode().to_bytes(8,"little")
     for index,value in enumerate(invalid_first):
         await driver.transaction(2,128+index,value)
@@ -430,3 +427,272 @@ async def runtime_microwire_qualification(dut):
         await driver.tick(8)
         assert int(dut.uio_oe.value)==0
     assert await driver.transaction(1,20)==0
+
+
+async def reset_for_sequencer(dut):
+    driver = Driver(dut)
+    dut.rst_n.value = 0
+    dut.ena.value = 1
+    await driver.tick(4)
+    dut.rst_n.value = 1
+    await driver.tick()
+    return driver
+
+
+async def send_spi_image(driver, image):
+    for offset in range(0, len(image), 3):
+        await driver.transaction(*image[offset:offset + 3])
+
+
+async def load_sequencer(driver, firmware):
+    await send_spi_image(driver, spi_image(assemble(firmware)))
+
+
+def firmware(name):
+    return (Path(__file__).resolve().parents[1] / "examples" / f"{name}.isa").read_text(encoding="utf-8")
+
+
+@cocotb.test()
+async def sequencer_uart_transmit(dut):
+    driver = await reset_for_sequencer(dut)
+    await load_sequencer(driver, firmware("uart_tx"))
+    data = (0x55, 0xa6)
+    for value in data:
+        await driver.transaction(2, 0x10, value)
+    trace = []
+
+    def observe(_):
+        oe = int(dut.uio_oe.value)
+        assert oe & ~1 == 0
+        trace.append(int(dut.uio_out.value) & 1 if oe else None)
+
+    driver.on_tick = observe
+    await driver.transaction(2, 0, 1)
+    await driver.tick(9_000)
+    offset = 1
+    for value in data:
+        start = next(i for i in range(offset, len(trace)) if trace[i - 1:i + 1] == [1, 0])
+        bits = [0] + [(value >> bit) & 1 for bit in range(8)] + [1]
+        assert trace[start:start + 4340] == [level for level in bits for _ in range(434)]
+        offset = start + 4340
+    assert all(level == 1 for level in trace[offset:])
+    assert await driver.transaction(1, 0x13) == 0x40
+
+
+@cocotb.test()
+async def sequencer_spi_controller(dut):
+    driver = await reset_for_sequencer(dut)
+    await load_sequencer(driver, firmware("spi_mode0"))
+    tx = (0x96, 0x5e)
+    replies = (0xa6, 0xd3)
+    for value in tx:
+        await driver.transaction(2, 0x10, value)
+    frames, edges = [], []
+    last_select, last_clock = False, 0
+
+    def peer(current):
+        nonlocal last_select, last_clock
+        oe = int(dut.uio_oe.value)
+        data = int(dut.uio_out.value)
+        assert oe & ~0x0b == 0
+        selected = bool(oe & 8 and not data & 8)
+        clock = (data >> 1) & 1
+        if selected and not last_select:
+            assert not clock
+            frames.append([])
+            edges.append([])
+        if selected and clock != last_clock:
+            edges[-1].append(current.cycle)
+        if selected and clock and not last_clock:
+            frames[-1].append(data & 1)
+        if selected and not clock and len(frames[-1]) < 8:
+            bit = (replies[len(frames) - 1] >> (7 - len(frames[-1]))) & 1
+            current.pins = (current.pins & ~4) | (bit << 2)
+        if last_select and not selected:
+            assert not clock
+        last_select, last_clock = selected, clock
+
+    driver.on_tick = peer
+    await driver.transaction(2, 0, 1)
+    await driver.tick(350)
+    assert frames == [[(value >> bit) & 1 for bit in range(7, -1, -1)] for value in tx]
+    assert all(len(frame) == 16 and all(b - a == 8 for a, b in zip(frame, frame[1:])) for frame in edges)
+    assert [(await driver.transaction(1, 0x11)) for _ in replies] == list(replies)
+
+
+class I2CWriteTarget:
+    """Observe START, data, ACK and STOP on the resolved open-drain bus."""
+
+    def __init__(self, acknowledgments, stretch):
+        self.acknowledgments = acknowledgments
+        self.stretch = stretch
+        self.stretch_left = 0
+        self.stretch_seen = 0
+        self.bits = []
+        self.edges = []
+        self.starts = self.stops = 0
+        self.scl = self.sda = self.released_clock = True
+        self.ack_low = self.active = False
+
+    def __call__(self, driver):
+        oe = int(driver.dut.uio_oe.value)
+        assert int(driver.dut.uio_out.value) == 0 and oe & ~3 == 0
+        released_clock = not bool(oe & 2)
+        if self.active and released_clock and not self.released_clock and len(self.bits) == 2:
+            self.stretch_left = self.stretch
+        scl = released_clock and not self.stretch_left
+        if self.stretch_left:
+            self.stretch_seen += 1
+            self.stretch_left -= 1
+        if self.active and self.scl != scl:
+            self.edges.append((driver.cycle, scl))
+        if self.active and self.scl and not scl:
+            byte, bit = divmod(len(self.bits), 9)
+            self.ack_low = bit == 8 and byte < len(self.acknowledgments) and self.acknowledgments[byte]
+        sda = not (oe & 1 or self.ack_low)
+        if self.scl and scl and self.sda and not sda:
+            self.starts += 1
+            self.active = True
+        if self.active and not self.scl and scl:
+            self.bits.append(int(sda))
+        if self.scl and scl and not self.sda and sda:
+            self.stops += 1
+            self.active = False
+        self.scl, self.sda, self.released_clock = scl, sda, released_clock
+        driver.pins = 0xfc | (int(scl) << 1) | int(sda)
+
+
+@cocotb.test()
+async def sequencer_i2c_controller(dut):
+    for acknowledgments, stretch in (((True, True), 73), ((False,), 0), ((True, False), 23)):
+        driver = await reset_for_sequencer(dut)
+        await load_sequencer(driver, firmware("i2c_write"))
+        values = (0xa4, 0x65)[:len(acknowledgments)]
+        for value in values:
+            await driver.transaction(2, 0x10, value)
+        target_peer = I2CWriteTarget(acknowledgments, stretch)
+        driver.on_tick = target_peer
+        await driver.transaction(2, 0, 1)
+        await driver.tick(11_000)
+        expected = []
+        for value, ack in zip(values, acknowledgments, strict=True):
+            expected.extend((value >> bit) & 1 for bit in range(7, -1, -1))
+            expected.append(int(not ack))
+        # The final SCL rise is the setup for STOP with SDA still low.
+        assert target_peer.bits == expected + [0]
+        assert (target_peer.starts, target_peer.stops, target_peer.stretch_seen) == (1, 1, stretch)
+        for (cycle, high), (next_cycle, _) in zip(target_peer.edges, target_peer.edges[1:]):
+            assert next_cycle - cycle >= (200 if high else 235), "I2C standard-mode phase too short"
+        rising_edges = [cycle for cycle, high in target_peer.edges if high]
+        assert all(b - a >= 500 for a, b in zip(rising_edges, rising_edges[1:]))
+        assert [(await driver.transaction(1, 0x11)) for _ in values] == [int(not ack) for ack in acknowledgments]
+        assert (await driver.transaction(1, 0x1a)) & 0xe0 == 0x20
+        assert int(dut.uio_oe.value) == 0
+
+
+class JTAGTarget:
+    """Independent TAP transitions with a shift register loaded on Capture-DR."""
+
+    NEXT = {
+        "reset": ("idle", "reset"), "idle": ("idle", "select_dr"),
+        "select_dr": ("capture_dr", "select_ir"), "capture_dr": ("shift_dr", "exit_dr"),
+        "shift_dr": ("shift_dr", "exit_dr"), "exit_dr": ("pause_dr", "update_dr"),
+        "pause_dr": ("pause_dr", "exit2_dr"), "exit2_dr": ("shift_dr", "update_dr"),
+        "update_dr": ("idle", "select_dr"), "select_ir": ("capture_ir", "reset"),
+        "capture_ir": ("shift_ir", "exit_ir"), "shift_ir": ("shift_ir", "exit_ir"),
+        "exit_ir": ("pause_ir", "update_ir"), "pause_ir": ("pause_ir", "exit2_ir"),
+        "exit2_ir": ("shift_ir", "update_ir"), "update_ir": ("idle", "select_dr"),
+    }
+
+    def __init__(self, idcode):
+        self.idcode = idcode
+        self.state = "shift_ir"
+        self.clock = self.tdo = self.shift_register = self.shift_count = self.capture_count = 0
+
+    def __call__(self, driver):
+        output = int(driver.dut.uo_out.value)
+        tms, tck, tdi = ((output >> index) & 1 for index in (2, 3, 4))
+        assert int(driver.dut.uio_oe.value) == 0
+        if tck and not self.clock:
+            if self.state == "capture_dr":
+                self.shift_register = self.idcode
+                self.capture_count += 1
+            elif self.state == "shift_dr":
+                self.shift_register = (self.shift_register >> 1) | (tdi << 31)
+                self.shift_count += 1
+            self.state = self.NEXT[self.state][tms]
+        elif self.clock and not tck:
+            self.tdo = self.shift_register & 1 if self.state == "shift_dr" else 0
+        self.clock = tck
+        driver.ui = (driver.ui & 0x7f) | (self.tdo << 7)
+
+
+@cocotb.test()
+async def sequencer_jtag_idcode(dut):
+    driver = await reset_for_sequencer(dut)
+    await load_sequencer(driver, firmware("jtag_idcode"))
+    idcode = 0x4ba00477
+    peer = JTAGTarget(idcode)
+    driver.on_tick = peer
+    await driver.transaction(2, 0, 1)
+    await driver.tick(900)
+    assert await driver.transaction(1, 0x13) == 4
+    assert bytes([(await driver.transaction(1, 0x11)) for _ in range(4)]) == idcode.to_bytes(4, "little")
+    assert (peer.state, peer.capture_count, peer.shift_count) == ("idle", 1, 33)
+    assert (await driver.transaction(1, 0x1a)) & 0xe0 == 0x20
+
+
+@cocotb.test()
+async def sequencer_pin_and_mode_safety(dut):
+    driver = await reset_for_sequencer(dut)
+    await driver.transaction(2, 0x10, 0x7e)  # Saved in the target engine's TX FIFO.
+    instructions = [f"set {pin}, 1" for pin in range(8, 15)]
+    instructions.extend(f"in {pin}, msb" for pin in range(8, 13))
+    instructions.extend(("push", "set 0, 1", "wait 7, 0"))
+    await load_sequencer(driver, "\n".join(instructions))
+    assert await driver.transaction(1, 0x83) == 1  # High pin bit committed.
+    await driver.transaction(2, 0x80, 99)
+    await driver.transaction(2, 0x83, 0)  # Missing bytes 1 and 2. Old word stays intact.
+    assert await driver.transaction(1, 0x80) == 0
+    assert await driver.transaction(1, 0x83) == 1
+    assert await driver.transaction(1, 0x13) == 0
+    for pattern in (0b11010, 0b00101):
+        driver.ui = (driver.ui & 7) | (pattern << 3)
+        await driver.transaction(2, 0, 1)
+        await driver.tick(32)
+        assert int(dut.uo_out.value) & 0xfe == 0xfe and int(dut.uio_oe.value) == 1
+        assert await driver.transaction(1, 0x11) == int(f"{pattern:05b}"[::-1], 2)
+        await driver.transaction(2, 0x17, 0)
+        await driver.transaction(2, 0x19, 0)
+        await driver.transaction(2, 0x80, 255)
+        assert await driver.transaction(1, 0x17) == 1
+        assert await driver.transaction(1, 0x19) == 0x7f
+        assert await driver.transaction(1, 0x12) & 1
+        await driver.transaction(2, 0, 0)
+        assert await driver.transaction(1, 0x80) == 0
+        assert int(dut.uio_oe.value) == 0 and int(dut.uo_out.value) & 0xfe == 0
+
+    await driver.transaction(2, 0x17, 0)
+    assert await driver.transaction(1, 0x13) == 8
+    await load_sequencer(driver, ".watchdog 16\nset 0, 1\nwait 7, 0\n")
+    await driver.transaction(2, 0, 1)
+    await driver.tick(32)
+    assert int(dut.uio_oe.value) == 0
+    assert await driver.transaction(1, 0x1a) == 0xe1  # Watchdog halt at WAIT.
+    assert await driver.transaction(1, 0x12) & 0x40
+    await driver.transaction(2, 0, 0)
+    await driver.transaction(2, 0x18, 0)
+    await driver.transaction(2, 0, 1)
+    assert await driver.transaction(1, 0x1a) == 0x60  # Unowned SET is a fault at PC 0.
+    assert int(dut.uio_oe.value) == 0
+
+    dut.rst_n.value = 0
+    await driver.tick(4)
+    dut.rst_n.value = 1
+    await driver.tick()
+    assert await driver.transaction(1, 0x17) == 0
+    await driver.transaction(2, 0x17, 1)
+    assert await driver.transaction(1, 0x83) == 0
+    assert await driver.transaction(1, 0x13) == 0
+    await driver.transaction(2, 0, 1)
+    assert await driver.transaction(1, 0x1a) == 0x20  # Reset invalidated code to HALT.

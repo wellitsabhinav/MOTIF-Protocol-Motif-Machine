@@ -57,7 +57,7 @@ module motif_transaction (
     } observer_t;
 
     uop_t uop;
-    event_t active_event, queued_event;
+    event_t saved_event;
     reg queued_valid;
     reg [15:0] visited;
     reg [2:0] steps;
@@ -172,39 +172,38 @@ module motif_transaction (
     // before any concurrent host accesses. The public FIFO stays unchanged
     // until the commit edge.
     wire retiring = at_commit && pending_retire;
-    wire reserving_rx = at_commit && pending_push && !active_event.rx_full;
+    wire reserving_rx = at_commit && pending_push && !saved_event.rx_full;
     // A host pop during RX serialization cannot rescue the immediate
     // unchained decision for that same field.
     wire field_rx_full = completed_field_rx_full && uop.op[DECIDE] && uop.trigger[ALWAYS];
-    event_t live_event, sample;
+    event_t live_event;
     assign live_event = {rising_i, falling_i, settled_i, bit_i, settled_bit_i,
                          rx_full_i || field_rx_full || (reserving_rx && rx_last_slot_i),
                          tx_empty_i || (retiring && tx_single_i),
                          retiring ? tx_next_head_i : tx_head_i,
                          lsb_i ? tx_value_i[0] : tx_value_i[7]};
-    assign sample = replay ? queued_event : active_event;
-
-    wire live_trigger = uop.trigger[ALWAYS] || |(uop.trigger[3:1] & {settled_i, falling_i, rising_i});
+    wire pulse_trigger = |(uop.trigger[3:1] & {settled_i, falling_i, rising_i});
+    wire live_trigger = uop.trigger[ALWAYS] || pulse_trigger;
     wire live_complete = head_capture && event_active(uop.value[1:0], rising_i, falling_i, settled_i);
     wire [2:0] live_wait = wait_policy(uop.argument[1:0], uop.flags[1:0], desired_role_o,
         live_event.tx_empty, live_event.rx_full, settled_i, settled_bit_i, live_event.tx_bit, bit_i, uop.value[0]);
     wire head_ready = (live_trigger || live_complete) &&
         (!uop.op[WAIT] || (head_temporal ? (temporal_ready || hold_o) : (live_wait[0] || live_wait[1]!=hold_o)));
-    wire pulse_ready = head_ready && ((!uop.trigger[ALWAYS] && live_trigger) ||
+    // Temporal WAIT is dispatched by the observer. Only pulses the resident
+    // operation can consume count as arrivals for the event slot.
+    wire pulse_ready = !head_temporal && head_ready && (pulse_trigger ||
         (live_complete && uop.value[1:0]!=ALWAYS) || (head_timed_wait && settled_i));
-    // Only arrivals eligible for the resident instruction consume event
-    // capacity. The sampler can tick while a level or delay WAIT is executing.
     wire pressure = !halted_o && pulse_ready && ((busy && !at_commit) || queued_valid);
     wire execute = context_live && !halted_o && !bad_chain && !pressure && ((busy && !at_commit) || replay);
     wire capture = context_live && !halted_o && !busy && !queued_valid && head_ready;
     wire commit = context_live && at_commit && !pressure && !bad_chain;
 
     assign rx_push_o = commit && pending_push;
-    assign rx_block_o = active_event.rx_full;
+    assign rx_block_o = saved_event.rx_full;
     assign rx_data_o = pending_byte;
     assign tx_retire_o = commit && pending_retire;
     assign turnaround_o = commit && pending_timer;
-    assign tx_load_data_o = sample.tx_head;
+    assign tx_load_data_o = saved_event.tx_head;
     assign waiting_timer_o = !halted_o && head_timed_wait;
 
     reg take_alternate;
@@ -227,9 +226,9 @@ module motif_transaction (
     reg [19:0] step_events;
     wire root_step = steps==0;
     wire sample_event = uop.trigger[ALWAYS] || (root_step &&
-        |(uop.trigger[3:1] & {sample.settled, sample.fall, sample.rise}));
-    wire complete_event = event_active(uop.value[1:0], root_step && sample.rise,
-                                       root_step && sample.fall, root_step && sample.settled);
+        |(uop.trigger[3:1] & {saved_event.settled, saved_event.fall, saved_event.rise}));
+    wire complete_event = event_active(uop.value[1:0], root_step && saved_event.rise,
+                                       root_step && saved_event.fall, root_step && saved_event.settled);
     assign fault_o = context_live && (pressure || bad_chain || (execute && step_fault));
     assign mismatch_o = execute && mismatch;
     assign terminate_o = execute && terminate;
@@ -282,8 +281,8 @@ module motif_transaction (
                 else begin
                     rx_mask=16'hffff >> (5'd16-rx_length);
                     rx_word=lsb_i ? (rx_value_i >> 1) |
-                        ({15'b0,(rx_timer ? sample.settled_bit : sample.bit_value)} << (rx_length-1'b1)) :
-                        ((rx_value_i << 1) | {15'b0,(rx_timer ? sample.settled_bit : sample.bit_value)}) & rx_mask;
+                        ({15'b0,(rx_timer ? saved_event.settled_bit : saved_event.bit_value)} << (rx_length-1'b1)) :
+                        ((rx_value_i << 1) | {15'b0,(rx_timer ? saved_event.settled_bit : saved_event.bit_value)}) & rx_mask;
                     if ({1'b0, rx_count_i}==rx_length-1'b1) begin
                         rx_count=0; next_field=rx_word; advanced=1;
                         field_complete=1; step_events[1]=1;
@@ -293,7 +292,7 @@ module motif_transaction (
             uop.op[DECIDE]: begin
                 step_fires[6]=1;
                 decision=field_decision(pending_field_o,uop.value,uop.mask,uop.argument[5:0],
-                    uop.flags[0],uop.flags[2],uop.flags[3],desired_role_o,sample.rx_full,transmit_i);
+                    uop.flags[0],uop.flags[2],uop.flags[3],desired_role_o,saved_event.rx_full,transmit_i);
                 next_desired=decision[1]; next_accepted=decision[0];
                 push=decision[0] && uop.flags[1];
                 step_events[decision[0] ? 2:3]=1;
@@ -303,7 +302,7 @@ module motif_transaction (
             uop.op[RESPOND]: begin
                 step_fires[8]=1;
                 response_result=boundary_response(uop.argument[1:0],uop.flags[2:0],uop.value[0],
-                    accepted_o,response_o,sample.bit_value,sample_event,complete_event,working_enable,working_value);
+                    accepted_o,response_o,saved_event.bit_value,sample_event,complete_event,working_enable,working_value);
                 next_enable=response_result[2]; next_value=response_result[1]; next_response=response_result[0];
                 take_alternate=!response_result[3];
                 if (response_result[4]) begin
@@ -314,8 +313,8 @@ module motif_transaction (
             end
             uop.op[HANDOFF]: begin
                 step_fires[7]=1;
-                handoff=direction_handoff(uop.argument[1:0],desired_role_o,transmit_i,sample.tx_empty,
-                    lsb_i ? sample.tx_head[0] : sample.tx_head[7],uop.flags[0]);
+                handoff=direction_handoff(uop.argument[1:0],desired_role_o,transmit_i,saved_event.tx_empty,
+                    lsb_i ? saved_event.tx_head[0] : saved_event.tx_head[7],uop.flags[0]);
                 next_role=handoff[3];
                 take_alternate=!handoff[3];
                 if (handoff[5]) step_fault=1;
@@ -340,8 +339,8 @@ module motif_transaction (
                     end
                 end else begin
                     wait_result=wait_policy(uop.argument[1:0],uop.flags[1:0],desired_role_o,
-                        sample.tx_empty,sample.rx_full,root_step && sample.settled,
-                        sample.settled_bit,sample.tx_bit,sample.bit_value,uop.value[0]);
+                        saved_event.tx_empty,saved_event.rx_full,root_step && saved_event.settled,
+                        saved_event.settled_bit,saved_event.tx_bit,saved_event.bit_value,uop.value[0]);
                     next_hold=wait_result[1];
                     if (wait_result[2]) mismatch=1;
                     else if (wait_result[0]) begin advanced=1; step_events[9]=1; end
@@ -370,8 +369,8 @@ module motif_transaction (
                     1: predicate=accepted_o;
                     2: predicate=response_o;
                     3: predicate=desired_role_o;
-                    4: predicate=sample.rx_full;
-                    5: predicate=sample.tx_empty;
+                    4: predicate=saved_event.rx_full;
+                    5: predicate=saved_event.tx_empty;
                     default: step_fault=1;
                 endcase
                 take_alternate=!predicate; advanced=1;
@@ -406,7 +405,7 @@ module motif_transaction (
             pc_o<=0; desired_role_o<=0; role_o<=0; accepted_o<=0; response_o<=0; pending_field_o<=0;
             working_enable<=0; working_value<=0; working_hold<=0; halted_o<=0;
             drive_enable_o<=0; drive_value_o<=0; hold_o<=0;
-            active_event<='0; queued_event<='0; queued_valid<=0;
+            saved_event<='0; queued_valid<=0;
             visited<=0; steps<=0; seen_temporal<=0; seen_load<=0; seen_shift<=0;
             pending_push<=0; pending_byte<=0; pending_retire<=0; pending_timer<=0;
             busy<=0; commit_valid<=0;
@@ -428,12 +427,11 @@ module motif_transaction (
                     (temporal_started_o && uop.flags[3]);
             end
             if (capture) begin
-                active_event<=live_event;
+                saved_event<=live_event;
                 busy<=1;
             end
             if (execute) begin
                 if (replay) begin
-                    active_event<=queued_event;
                     queued_valid<=0;
                     busy<=1;
                 end
@@ -449,7 +447,7 @@ module motif_transaction (
                 pending_retire<=pending_retire || load_tx;
                 pending_timer<=pending_timer || start_timer;
                 commit_valid<=!advanced || !uop.flags[CHAIN];
-                completed_field_rx_full<=advanced && uop.op[RX] && !uop.flags[CHAIN] && sample.rx_full;
+                completed_field_rx_full<=advanced && uop.op[RX] && !uop.flags[CHAIN] && saved_event.rx_full;
                 if (advanced) begin
                     pc_o<=next_pc;
                     uop<=fetched_uop;
@@ -459,7 +457,12 @@ module motif_transaction (
             end
             if (commit) begin
                 drive_enable_o<=working_enable; drive_value_o<=working_value; hold_o<=working_hold;
-                if (!halted_o && pulse_ready) begin queued_event<=live_event; queued_valid<=1; end
+                // C publishes with the current snapshot on this edge. Its
+                // slot can then hold an arrival for the next packet's replay.
+                if (!halted_o && pulse_ready) begin
+                    saved_event<=live_event;
+                    queued_valid<=1;
+                end
                 busy<=0; commit_valid<=0; visited<=0; steps<=0; seen_temporal<=0; seen_load<=0; seen_shift<=0;
                 pending_push<=0; pending_retire<=0; pending_timer<=0;
             end

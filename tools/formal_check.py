@@ -22,7 +22,7 @@ def run():
         cases[f"temporal_{threshold}"] = (
             "read_verilog -formal -sv src/motif_transaction.sv formal/temporal.sv; "
             f"chparam -set THRESHOLD {threshold} temporal_properties; prep -top temporal_properties; "
-            "flatten; sat -seq 12 -set-init-zero -prove-asserts -verify")
+            "flatten; sat -seq 12 -set-init-zero -set-assumes -prove-asserts -verify")
     for name, script in cases.items():
         script = script.replace("flatten; sat", "flatten; " + lower + "sat")
         result = subprocess.run([executable, "-Q", "-T", "-p", script], capture_output=True, text=True)

@@ -43,8 +43,9 @@ commands. Consult `decision.md` for the final classification.
 Run `python research/kill_or_redesign/analyze.py` for archived path/graph analysis.
 Further synthesis commands and tool identities are recorded in `experiments.md`.
 
-Final classification: **MOTIF_REDESIGN**. Read [decision.md](decision.md) for the
-measured result and exact replacement; this does not qualify new RTL or GDS.
+The study concluded **MOTIF_REDESIGN**. The [decision](decision.md) records the
+measured result and replacement specification. The integrated v4 design later
+passed [routed signoff](../../docs/physical.md#v4-routed-signoff).
 All eleven requested reports, compact evidence and four figures are present.
 Run `python research/kill_or_redesign/report.py` to recreate the figures/tables
 and `python research/kill_or_redesign/validate.py` to audit retained evidence.

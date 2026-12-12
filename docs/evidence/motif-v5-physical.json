@@ -1,0 +1,127 @@
+{
+  "top": "tt_um_wellitsabhinav_motif",
+  "footprint": "8x4",
+  "clock_period_ns": 20,
+  "die_area_um": [
+    0,
+    0,
+    1724.16,
+    710.64
+  ],
+  "core_area_um2": 1208170,
+  "routed_stdcell_area_um2": 388000,
+  "setup_and_hold_slack_ns": {
+    "nom_fast_1p32V_m40C": {
+      "setup": 9.640006399325696,
+      "hold": 0.06227946112881485
+    },
+    "nom_slow_1p08V_125C": {
+      "setup": 5.943165239271387,
+      "hold": 0.5077501895983424
+    },
+    "nom_typ_1p20V_25C": {
+      "setup": 8.583662024120928,
+      "hold": 0.22155050643379812
+    }
+  },
+  "physical_checks": {
+    "detailed_route_drc": 0,
+    "magic_drc": 0,
+    "lvs_errors": 0,
+    "openroad_antenna_violations": 0,
+    "ihp_antenna_violations": 0
+  },
+  "electrical_violations": {
+    "max_fanout": 8,
+    "max_slew": 0,
+    "max_capacitance": 0
+  },
+  "tiny_tapeout_precheck": "passed",
+  "passed_prechecks": [
+    "KLayout pin label overlapping drawing",
+    "KLayout SG13CMOS5L DRC",
+    "KLayout zero area",
+    "KLayout Checks",
+    "Pin check",
+    "Boundary check",
+    "Layer check",
+    "Cell name check",
+    "Analog pin check"
+  ],
+  "precheck_report_sha256": "0b55645fd814473af4db7d04133bce664186a1f02b1d334328b8ea5e1128991f",
+  "routed_functional_tests": {
+    "tests": [
+      "runtime_i2c_qualification",
+      "runtime_microwire_qualification",
+      "runtime_one_wire_training",
+      "runtime_protocol_configurations",
+      "runtime_temporal_validation",
+      "sequencer_i2c_controller",
+      "sequencer_jtag_idcode",
+      "sequencer_pin_and_mode_safety",
+      "sequencer_spi_controller",
+      "sequencer_uart_transmit"
+    ],
+    "passed": true,
+    "netlist_sha256": "15d985620ab589b3b4b6a596281b9de85d4f3cb26d7a687638fa33ddd668b236",
+    "test_input_sha256": {
+      "test/lin_runtime.py": "39b82de260b8bc112279a26d3343785d6b7752cc8a148066ba50cbc1e3226b4f",
+      "test/test.py": "40d3f5eca13607a53f17e6d9fbe931b454b7e671dfae5b6409239a6abfb9ff35",
+      "test/tb.v": "e082f6163dbcd3a409b8f5c3bffa6b9cce71e60b6746e35e2252bfb713f2306a",
+      "examples/i2c_write.isa": "73c6897cf41f7a46b86498923f9109c4280c2061fc37a22ec75d72b8ccace0f2",
+      "examples/jtag_idcode.isa": "e0cc5e8e408ed84a677d196d9bee8b7f1f9f5785ba8f1afdb843fa62f7d8983e",
+      "examples/spi_mode0.isa": "9cf1f2e814ab6eb4b7e7ced38ea9e966e859428650d36e3cd9fb6cba77b968d5",
+      "examples/uart_tx.isa": "6f1bf7b635347e6354a2ed8d29a2c5667fcf5f50682255a3fe1f52c891976f52",
+      "motif/__init__.py": "2a698627173daa5b3df2b635f9e236ab3572eb32c4c250110f0703466a4ce58f",
+      "motif/assembler.py": "636b50998c4c6e209d03692094142a6791c7ac71f83e6701c1e8b725d59d74fb",
+      "motif/engine.py": "903acafd55b300cf3eaf0323298b982c9d20395a8500f621be4b143cec4f1090",
+      "motif/events.py": "5c0f48f69d23ba8ece8dbc00a5345f9d8fed3a4a8efd1f0942acfa2559556e65",
+      "motif/guardian.py": "cd6b72c97269d4ff730a70769d34cc0f7cbf45e9fb76eaac7a2aa54d390aa35c",
+      "motif/motifs/__init__.py": "10a33f56dc3dfea7ef40bca1f44e5ec5e756d5a0199f4946fda41ed33d255290",
+      "motif/motifs/shift.py": "a09f5a0015795ffb04beec285791fd8efda61b726fc705214145d25d4c7916d9",
+      "motif/motifs/timed.py": "1fccb50a31655d6081035e74ef8c8b8b4cdf830a2eecb8f37983d7de5e937382",
+      "motif/motifs/transaction.py": "7409f397a496b76e30b56e8ba3499ef81b3a59be5136a67623420e0b9788aab1",
+      "motif/pad_history.py": "7ce1907868480d042db025e0f35e9dd69db5b06315976b63c0cf29919b72b2c5",
+      "motif/protocols/__init__.py": "4bbd0b6670a2585d2e6521ac2c911296bbc8c7524a833aafaba5a3fa89478fed",
+      "motif/protocols/i2c.py": "a68129753c01ddedb19ad5d93434ae21b0809d84ad1829e272587c4e821c2fac",
+      "motif/protocols/spi.py": "35876c3f43b04bc025ee215228cfe85585faf02bbf68d36a2a9c26b37ed37363",
+      "motif/protocols/timed_stream.py": "fe349b802debd932d62a970344bd52bb78384898956e9e91d4567f09f141592e",
+      "motif/protocols/uart.py": "a6dd07a79514cb3bdef0c3fb2f300cc6c26b068b844f9ce7c28d37c99db62d42",
+      "motif/transaction.py": "e5d789ea8f5cc98b195fc20177969e9a4da2c8362c59c1d492bb838c5269f2bb"
+    }
+  },
+  "signoff_passed": true,
+  "source_sha256": {
+    "info.yaml": "3c81eed18a0350d8e021194fa92b73ba1fbb6e0ccab323190e2b69a01dcff077",
+    "flow-lock.json": "9959e5f1e114fba8377f4274a3ec5eb29df58747a6b45d69d8105a2fb123af47",
+    "src/config.json": "2e4d07628dff9f0afb725c0219f05177c84c93180a07f2b42bab7480b248a7c2",
+    "src/motif_control_isa.sv": "2be22c7c6effa0064d54bfa9ad15f9b0e6b73e380fac741dddd44eaadd1ade92",
+    "src/motif_core.sv": "0670fa04cb8d9c457ffdc0ec0c731d030e6c08c4e0d681a597217378aaf3a5f5",
+    "src/motif_event_frontend.sv": "e6fd1a2ad38ba88554c025d8b59ab872151c3a0b239cba1c12c0a80e97064c11",
+    "src/motif_fifo.sv": "7b80e8e02a3b68a3bcb4676a8e3eb9693291757f29e8bf19743c4c4a782eea10",
+    "src/motif_host_spi.sv": "1face15dfe01e506757064ad211c51b799bfcaef7ce1d9a9545c7e8a10a22410",
+    "src/motif_pad_guardian.sv": "7b38642e14401a73577fdf31fa10c6ece64267567e4d22525b71393bc3722d33",
+    "src/motif_reference_top.sv": "d67b8d13be33af0fe50312e4bfe139b0cadc82dc2eeb925ebef7fb8f48d2efb6",
+    "src/motif_sequencer_host.sv": "988f9fe4effb13421fc89eda9b598fc4a9219d25f7e76da95a258d2770c99ca3",
+    "src/motif_sequential_shift.sv": "1cd1507132c2da441b2bf0caa6f457b38176f2501f557c26d9dba143982b961f",
+    "src/motif_shift_rx_count.sv": "b5d58073f42f87f8a5dfb7a3c8168c749e7f6b5716583d61667fbaceca69ee26",
+    "src/motif_shift_tx.sv": "c1b89b64a5113bf6bf4c163d051021b0091776e5ef288fc3bd44a565ecc68507",
+    "src/motif_timed_sample.sv": "ca916ea7df09324bf962dffa3efba4e6493e1070ec1463a93b9b40739b816847",
+    "src/motif_transaction.sv": "4f8d745a7a4962a6787fbcf05d7940c589445a72aa63ddd9f76207f54eba5605",
+    "src/motif_watchdog.sv": "8bc58bf929730f2b81921b4c2cac39ccb6582551813972f7cfce9c41e01d26e5",
+    "src/tt_um_wellitsabhinav_motif.sv": "b6fe5aa395ced4f36922a29cc2e696abe0634681e71bb0144e5c29c6611009a2"
+  },
+  "artifact_sha256": {
+    "tt_um_wellitsabhinav_motif.gds": "53ca3dbf617ebb9419d4f5fadd4c2f30c290d12e477721b13fd97b6cc8309c87",
+    "tt_um_wellitsabhinav_motif.lef": "6c23faab9d51d606bbe24faa1075277baa42b72202f03d275ab1d5169c1b7c66",
+    "tt_um_wellitsabhinav_motif.v": "15d985620ab589b3b4b6a596281b9de85d4f3cb26d7a687638fa33ddd668b236"
+  },
+  "physical_metrics_sha256": "5ed94ca3ea632b6c2233a3c869bc4d1041809007a2fc6d8e28044294e9b216cf",
+  "toolchain": {
+    "FLOW_NAME": "LibreLane",
+    "FLOW_VERSION": "3.1.0.dev3",
+    "PDK": "ihp-sg13cmos5l",
+    "PDK_SOURCE": "IHP-Open-PDK",
+    "PDK_VERSION": "2bbec755dc67ca3db0261c3d6163e15735d66710"
+  }
+}
